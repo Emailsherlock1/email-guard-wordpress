@@ -82,7 +82,7 @@ class ConnectionTest {
 			$event['property_key'] = $site_key;
 		}
 
-		$base_url  = (string) apply_filters( 'hostsherlock_email_guard_base_url', 'https://api.emailsherlock.com' );
+		$base_url  = (string) apply_filters( 'hostsherlock_email_guard_base_url', Guard::DEFAULT_BASE_URL );
 		$transport = new WpTransport();
 
 		try {

@@ -7,6 +7,7 @@
 
 namespace HostSherlock\EmailGuardWp;
 
+use HostSherlock\EmailGuardWp\Guard\Guard;
 use HostSherlock\EmailGuardWp\Guard\Verdict;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -162,7 +163,7 @@ class Settings {
 			'review_on'  => $this->review_on(),
 			'fail_open'  => (bool) $this->get( 'fail_open' ),
 			'timeout_ms' => (int) apply_filters( 'hostsherlock_email_guard_timeout_ms', 800 ),
-			'base_url'   => (string) apply_filters( 'hostsherlock_email_guard_base_url', 'https://api.emailsherlock.com' ),
+			'base_url'   => (string) apply_filters( 'hostsherlock_email_guard_base_url', Guard::DEFAULT_BASE_URL ),
 		);
 
 		return $config;

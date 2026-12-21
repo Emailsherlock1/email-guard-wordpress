@@ -49,7 +49,7 @@ class Reporter {
 	 * @param int                     $timeout_ms   Time budget for the flush call.
 	 * @param TransportInterface|null $transport    HTTP transport; defaults to a non-blocking WpTransport.
 	 */
-	public function __construct( $api_key, $property_key = null, $base_url = 'https://api.emailsherlock.com', $timeout_ms = 800, $transport = null ) {
+	public function __construct( $api_key, $property_key = null, $base_url = Guard::DEFAULT_BASE_URL, $timeout_ms = 800, $transport = null ) {
 		$this->api_key      = ( is_string( $api_key ) && '' !== $api_key ) ? $api_key : null;
 		$this->property_key = ( is_string( $property_key ) && '' !== $property_key ) ? $property_key : null;
 		$this->base_url     = $base_url;

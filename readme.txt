@@ -4,7 +4,7 @@ Tags: email validation, disposable email, spam, comments, registration
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.1.1
+Stable tag: 0.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -54,7 +54,7 @@ The plugin never stores or transmits a full email address for analytics. The opt
 
 == External services ==
 
-With an API key configured, the plugin talks to the HostSherlock API in two ways. The API answers at `api.emailsherlock.com`, the host name it had before the product was renamed to HostSherlock; both names belong to the same operator.
+With an API key configured, the plugin talks to the HostSherlock API in two ways. The API answers at `api.hostsherlock.com`. Versions before 0.2.0 call `api.emailsherlock.com`, the host name the API had before the product was renamed to HostSherlock; both names belong to the same operator, and the old one keeps working until a date we announce separately.
 
 1. **Verification.** On form submit, the typed email address is sent to `POST /v1/verify/single` to check whether the mailbox can receive mail. This is the one case where the full address leaves your server; it is required for verification to work. Without an API key, no address is ever sent anywhere.
 2. **Decision telemetry.** After the response is sent to the visitor, the plugin reports the decision (domain, verdict, action, reasons) to `POST /v1/guard/events` so you can see blocked domains in your dashboard. The full address is never included. The connection test on the settings screen sends one such event with no domain.
@@ -91,6 +91,9 @@ Yes. Implement the `AdapterInterface` and add your adapter through the `hostsher
 Check the decision log under Settings > Email Guard. Each decision lists its reasons. If a domain is wrongly on the disposable list, report it to HostSherlock support.
 
 == Changelog ==
+
+= 0.2.0 =
+* The plugin calls the API at `api.hostsherlock.com`. Earlier versions call `api.emailsherlock.com`, which keeps working until a date we announce separately, so update before then. A `hostsherlock_email_guard_base_url` filter you set still wins.
 
 = 0.1.1 =
 * Fix: an address with a line break before the @ or before a dot in the domain (`jane\n@example.com`) now fails the syntax check. Before, it passed, and the line break could reach your logs or mail headers.
