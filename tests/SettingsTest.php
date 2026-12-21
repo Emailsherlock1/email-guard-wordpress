@@ -61,7 +61,7 @@ final class SettingsTest extends TestCase {
 		$this->assertSame( array( 'invalid', 'disposable' ), $config['block_on'] );
 		$this->assertSame( array( 'relay' ), $config['review_on'] );
 		$this->assertSame( 800, $config['timeout_ms'] );
-		$this->assertSame( 'https://api.emailsherlock.com', $config['base_url'] );
+		$this->assertSame( 'https://api.hostsherlock.com', $config['base_url'] );
 	}
 
 	public function testSanitizeCoercesAndClamps(): void {

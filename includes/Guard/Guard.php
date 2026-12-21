@@ -20,8 +20,11 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class Guard {
 
-	const VERSION      = '0.1.1';
+	const VERSION      = '0.2.0';
 	const SPEC_VERSION = '1.4.0';
+
+	/** API host every remote call goes to unless the base_url filter changes it. */
+	const DEFAULT_BASE_URL = 'https://api.hostsherlock.com';
 
 	const DEFAULTS = array(
 		'api_key'    => null,
@@ -29,7 +32,7 @@ class Guard {
 		'review_on'  => array(),
 		'fail_open'  => true,
 		'timeout_ms' => 800,
-		'base_url'   => 'https://api.emailsherlock.com',
+		'base_url'   => self::DEFAULT_BASE_URL,
 	);
 
 	/** @var array Merged configuration (spec section 6.3 plus base_url). */

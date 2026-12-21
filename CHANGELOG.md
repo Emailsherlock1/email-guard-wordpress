@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0
+
+- The default API host is `https://api.hostsherlock.com`. Until 0.1.1 the
+  plugin called `https://api.emailsherlock.com`, the API's previous host name,
+  which keeps working until a date announced separately. The four places that
+  carried the host (`Guard`, `Reporter`, `Settings`, `ConnectionTest`) read one
+  constant, `Guard::DEFAULT_BASE_URL`. The `hostsherlock_email_guard_base_url`
+  filter still overrides it.
+
 ## 0.1.1
 
 - Fix: the syntax profile rejects a line feed at the end of the local part
