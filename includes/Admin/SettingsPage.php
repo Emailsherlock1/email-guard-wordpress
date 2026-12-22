@@ -355,6 +355,10 @@ class SettingsPage {
 				'label'       => __( 'Relay and forwarding services', 'hostsherlock-email-guard' ),
 				'description' => __( 'Masked addresses from services like Apple Hide My Email or SimpleLogin. They reach a real person. Needs an API key.', 'hostsherlock-email-guard' ),
 			),
+			'spam_trap'  => array(
+				'label'       => __( 'Spam traps', 'hostsherlock-email-guard' ),
+				'description' => __( 'The mail server is a known or suspected spam trap. Mail sent there hurts your sender reputation. Part of the detection is a heuristic that can misjudge a real mailbox, so flag is the safer choice. Needs an API key.', 'hostsherlock-email-guard' ),
+			),
 		);
 	}
 

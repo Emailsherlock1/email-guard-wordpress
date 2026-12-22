@@ -14,11 +14,11 @@ final class SettingsTest extends TestCase {
 		wp_stubs_reset();
 	}
 
-	public function testDefaultPolicyMatchesSpecDefaultsPlusRelayFlag(): void {
+	public function testDefaultPolicyMatchesSpecDefaultsPlusSignalsFlagged(): void {
 		$settings = new Settings();
 
 		$this->assertSame( array( 'invalid', 'disposable' ), $settings->block_on() );
-		$this->assertSame( array( 'relay' ), $settings->review_on() );
+		$this->assertSame( array( 'relay', 'spam_trap' ), $settings->review_on() );
 		$this->assertTrue( (bool) $settings->get( 'fail_open' ) );
 		$this->assertNull( $settings->api_key() );
 		$this->assertNull( $settings->site_key() );
@@ -52,6 +52,17 @@ final class SettingsTest extends TestCase {
 		$this->assertTrue( $settings->form_enabled( 'registration' ) );
 	}
 
+	public function testSpamTrapActionMapsOntoThePolicyLists(): void {
+		update_option( Settings::OPTION, array( 'verdict_actions' => array( 'spam_trap' => 'block' ) ) );
+		$settings = new Settings();
+
+		$this->assertSame( array( 'invalid', 'disposable', 'spam_trap' ), $settings->block_on() );
+		$this->assertSame( array( 'relay' ), $settings->review_on() );
+
+		$clean = $settings->sanitize( array( 'verdict_actions' => array( 'spam_trap' => 'allow' ) ) );
+		$this->assertSame( 'allow', $clean['verdict_actions']['spam_trap'] );
+	}
+
 	public function testGuardConfigShape(): void {
 		update_option( Settings::OPTION, array( 'api_key' => 'k', 'fail_open' => false ) );
 		$config = ( new Settings() )->guard_config();
@@ -59,7 +70,7 @@ final class SettingsTest extends TestCase {
 		$this->assertSame( 'k', $config['api_key'] );
 		$this->assertFalse( $config['fail_open'] );
 		$this->assertSame( array( 'invalid', 'disposable' ), $config['block_on'] );
-		$this->assertSame( array( 'relay' ), $config['review_on'] );
+		$this->assertSame( array( 'relay', 'spam_trap' ), $config['review_on'] );
 		$this->assertSame( 800, $config['timeout_ms'] );
 		$this->assertSame( 'https://api.hostsherlock.com', $config['base_url'] );
 	}

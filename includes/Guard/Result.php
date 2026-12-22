@@ -13,7 +13,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 /**
  * The four spec fields plus the extras the spec allows: the raw API
- * response, the relay signal, and the domain (for domain-only telemetry).
+ * response, the signals with their details, and the domain (for domain-only
+ * telemetry).
  */
 class Result {
 
@@ -26,7 +27,12 @@ class Result {
 	/** @var string[] Ordered reason codes, possibly empty. */
 	public $reasons;
 
-	/** @var bool True only when a wanted API call failed. */
+	/**
+	 * True only when a wanted API call failed, or the API answered that it
+	 * deliberately did not check (`degraded: true`, spec 5.2 since 1.7.0).
+	 *
+	 * @var bool
+	 */
 	public $degraded;
 
 	/** @var bool Whether the transport was hit at all. */
@@ -47,6 +53,22 @@ class Result {
 	public $relay_provider;
 
 	/**
+	 * The spam_trap signal (spec 6.5): the mail host is a known or suspected
+	 * spam trap. Only ever set by the remote check, never on a degraded one.
+	 *
+	 * @var bool
+	 */
+	public $spam_trap;
+
+	/**
+	 * How the trap was identified when $spam_trap is true
+	 * (`known_trap_domain`, `reputation_heuristic`), informational.
+	 *
+	 * @var string|null
+	 */
+	public $spam_trap_type;
+
+	/**
 	 * Lowercased domain part of the checked address, or null when the input
 	 * had no usable domain. The only address-derived value telemetry and the
 	 * decision log may ever see.
@@ -65,8 +87,10 @@ class Result {
 	 * @param bool        $relay          Relay signal.
 	 * @param string|null $relay_provider Relay service name.
 	 * @param string|null $domain         Lowercased domain part.
+	 * @param bool        $spam_trap      Spam-trap signal.
+	 * @param string|null $spam_trap_type How the trap was identified.
 	 */
-	public function __construct( $verdict, $action, $reasons, $degraded, $api_called, $api_response = null, $relay = false, $relay_provider = null, $domain = null ) {
+	public function __construct( $verdict, $action, $reasons, $degraded, $api_called, $api_response = null, $relay = false, $relay_provider = null, $domain = null, $spam_trap = false, $spam_trap_type = null ) {
 		$this->verdict        = $verdict;
 		$this->action         = $action;
 		$this->reasons        = $reasons;
@@ -76,6 +100,8 @@ class Result {
 		$this->relay          = $relay;
 		$this->relay_provider = $relay_provider;
 		$this->domain         = $domain;
+		$this->spam_trap      = $spam_trap;
+		$this->spam_trap_type = $spam_trap_type;
 	}
 
 	/** @return bool */

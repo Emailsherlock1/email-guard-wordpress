@@ -9,10 +9,10 @@ every disposable address. This plugin ports
 to the WordPress runtime (PHP 7.4+, WP HTTP API, no composer at runtime):
 syntax profile, reserved TLDs, 70k+ disposable domains, all checked locally
 with zero latency. A [HostSherlock API key](https://www.hostsherlock.com/api/docs)
-adds live MX, SMTP probe, a fresh disposable list, relay detection, and the
-guard dashboard.
+adds live MX, SMTP probe, a fresh disposable list, relay and spam-trap
+detection, and the guard dashboard.
 
-Implements email-guard-spec **1.4.0** and passes the full conformance vector
+Implements email-guard-spec **1.7.0** and passes the full conformance vector
 set (vendored under `tests/vectors/`).
 
 ## Protected forms
@@ -37,14 +37,17 @@ via the `hostsherlock_email_guard_adapters` filter.
 ## Policy is yours
 
 Per verdict class (`invalid`, `disposable`, `role`, `catch_all`, `unknown`)
-and per signal (`relay`): **block** (reject with a message at the field),
+and per signal (`relay`, `spam_trap`): **block** (reject with a message at the field),
 **flag** (pass, but hold comments for moderation and record the decision),
 or **allow**. Configured under Settings > Email Guard, mapped onto the
 spec's `block_on` / `review_on`. Defaults follow the spec (block invalid +
-disposable) plus relay flagged.
+disposable) plus relay and spam_trap flagged.
 
-**Fail-open is the default on purpose.** If the API is unreachable, local
-checks keep working and the rest passes. `fail_open` is a checkbox in the
+**Fail-open is the default on purpose.** If the API is unreachable, or
+answers `degraded: true` because the account's monthly guard quota is used
+up (spec 1.7.0), local checks keep working and the rest passes. Either way
+`block_on` / `review_on` do not apply, so blocking `unknown` never turns an
+outage or an empty quota into a blocked form. `fail_open` is a checkbox in the
 policy section.
 
 ## Telemetry
@@ -59,7 +62,7 @@ attributes decisions to this site. No key, no telemetry.
 
 ```
 hostsherlock-email-guard.php          plugin header + autoloader + boot
-includes/Guard/          the ported decision engine (spec 1.4.0)
+includes/Guard/          the ported decision engine (spec 1.7.0)
 includes/Adapters/       one class per form surface
 includes/Admin/          settings screen + ajax connection test
 data/                    bundled disposable snapshot (json.gz)
