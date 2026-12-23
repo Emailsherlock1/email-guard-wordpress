@@ -79,6 +79,16 @@ vendor/bin/phpcs
 composer build   # build/hostsherlock-email-guard.zip
 ```
 
+`vendor/bin/phpcs` checks the WordPress standards and, through
+PHPCompatibilityWP with `testVersion 7.4-`, any syntax or function newer
+than PHP 7.4. The PHP 8 sniffs exist only in the PHPCompatibility 10 alphas,
+so `composer.json` pins those. `composer.lock` is resolved for PHP 7.4
+(`config.platform.php`), so it installs on 7.4 and on 8.x alike; run
+`composer update` with that setting left in place.
+
+GitHub Actions (`.github/workflows/ci.yml`) runs PHPUnit and phpcs on
+PHP 7.4 and 8.5 for every pull request and every push to `main`.
+
 `composer build` zips the checkout minus what `.distignore` lists, under a
 `hostsherlock-email-guard/` folder. `tests/PackagingTest.php` holds the
 paths the zip may contain; a new top-level file fails it until it is either
