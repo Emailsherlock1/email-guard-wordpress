@@ -4,7 +4,7 @@ Tags: email validation, disposable email, spam, comments, registration
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.3.0
+Stable tag: 0.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -127,7 +127,14 @@ Yes. Implement the `AdapterInterface` and add your adapter through the `hostsher
 
 Check the decision log under Settings > Email Guard. Each decision lists its reasons. If a domain is wrongly on the disposable list, report it to HostSherlock support.
 
+== Screenshots ==
+
+1. A disposable address rejected at the email field of a Contact Form 7 form.
+2. The same address rejected in the WooCommerce Checkout block. No order is placed.
+3. Settings: which forms are checked, and what happens for each verdict.
+4. The decision log. It stores the domain, never the address.
+
 == Changelog ==
 
-= 0.3.0 =
+= 0.4.0 =
 * First version in the WordPress.org plugin directory.
