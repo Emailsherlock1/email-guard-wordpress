@@ -2,6 +2,7 @@
 # The zip keeps only the plugin file, uninstall.php, readme.txt, LICENSE,
 # includes/, assets/ and data/; tests/PackagingTest.php holds that list.
 /.git
+/.github
 /.gitignore
 /.gitattributes
 /.distignore
