@@ -18,7 +18,9 @@ Blocks disposable and undeliverable emails in comments, signup, WooCommerce, Con
 
 * a strict syntax profile made for form input (quoted local parts and address literals are legal in mail headers, but nobody types them into your signup form)
 * reserved domains that can never receive mail (`.test`, `.invalid`, `example.com`, and friends, per RFC 2606 and RFC 6761)
-* a bundled snapshot of 70,000+ disposable-mail domains
+* a bundled snapshot of 119,000+ disposable-mail domains
+
+The bundled list is built from [disposable/disposable-email-domains](https://github.com/disposable/disposable-email-domains) (MIT License, full notice in `data/LICENSE`) plus domains HostSherlock detected itself.
 
 **What a HostSherlock API key adds:**
 
