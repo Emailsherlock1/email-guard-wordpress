@@ -64,6 +64,9 @@ final class Reason {
 	 */
 	const SPAM_TRAP = Signal::SPAM_TRAP;
 
+	/**
+	 * Static members only, never instantiated.
+	 */
 	private function __construct() {
 	}
 }

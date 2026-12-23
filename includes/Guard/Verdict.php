@@ -47,6 +47,9 @@ final class Verdict {
 		return self::UNKNOWN;
 	}
 
+	/**
+	 * Static members only, never instantiated.
+	 */
 	private function __construct() {
 	}
 }

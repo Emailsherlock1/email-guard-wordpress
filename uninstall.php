@@ -16,7 +16,14 @@ $hostsherlock_email_guard_options = array(
 );
 
 if ( is_multisite() && function_exists( 'get_sites' ) ) {
-	foreach ( get_sites( array( 'fields' => 'ids' ) ) as $hostsherlock_email_guard_site_id ) {
+	$hostsherlock_email_guard_site_ids = get_sites(
+		array(
+			'fields' => 'ids',
+			// The default stops at 100 sites; 0 lifts the limit.
+			'number' => 0,
+		)
+	);
+	foreach ( $hostsherlock_email_guard_site_ids as $hostsherlock_email_guard_site_id ) {
 		switch_to_blog( $hostsherlock_email_guard_site_id );
 		foreach ( $hostsherlock_email_guard_options as $hostsherlock_email_guard_option ) {
 			delete_option( $hostsherlock_email_guard_option );

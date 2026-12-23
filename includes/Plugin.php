@@ -41,6 +41,9 @@ class Plugin {
 	/** @var AdapterInterface[]|null */
 	private $adapters = null;
 
+	/**
+	 * Builds the settings and the guard service.
+	 */
 	private function __construct() {
 		$this->settings = new Settings();
 		$this->service  = new GuardService( $this->settings );
@@ -137,6 +140,9 @@ class Plugin {
 		return $this->service;
 	}
 
+	/**
+	 * Registers the WordPress hooks the plugin runs on.
+	 */
 	private function init() {
 		add_action( 'plugins_loaded', array( $this, 'register_adapters' ), 20 );
 

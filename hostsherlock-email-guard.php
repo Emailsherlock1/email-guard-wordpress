@@ -23,12 +23,12 @@ define( 'HOSTSHERLOCK_EMAIL_GUARD_VERSION', '0.3.0' );
 define( 'HOSTSHERLOCK_EMAIL_GUARD_FILE', __FILE__ );
 
 spl_autoload_register(
-	static function ( $class ) {
+	static function ( $class_name ) {
 		$prefix = 'HostSherlock\\EmailGuardWp\\';
-		if ( 0 !== strpos( $class, $prefix ) ) {
+		if ( 0 !== strpos( $class_name, $prefix ) ) {
 			return;
 		}
-		$path = __DIR__ . '/includes/' . str_replace( '\\', '/', substr( $class, strlen( $prefix ) ) ) . '.php';
+		$path = __DIR__ . '/includes/' . str_replace( '\\', '/', substr( $class_name, strlen( $prefix ) ) ) . '.php';
 		if ( is_file( $path ) ) {
 			require $path;
 		}

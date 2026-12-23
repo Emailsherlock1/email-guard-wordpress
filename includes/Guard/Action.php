@@ -20,6 +20,9 @@ final class Action {
 	const DENY   = 'deny';
 	const REVIEW = 'review';
 
+	/**
+	 * Static members only, never instantiated.
+	 */
 	private function __construct() {
 	}
 }

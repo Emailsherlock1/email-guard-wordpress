@@ -65,8 +65,9 @@ hostsherlock-email-guard.php          plugin header + autoloader + boot
 includes/Guard/          the ported decision engine (spec 1.7.0)
 includes/Adapters/       one class per form surface
 includes/Admin/          settings screen + ajax connection test
-data/                    bundled disposable snapshot (json.gz)
+data/                    bundled disposable snapshot (json)
 tests/                   PHPUnit suite incl. vendored conformance vectors
+bin/build-zip.php        builds the WordPress.org zip (not shipped)
 ```
 
 ## Development
@@ -74,7 +75,14 @@ tests/                   PHPUnit suite incl. vendored conformance vectors
 ```bash
 composer install
 composer test
+vendor/bin/phpcs
+composer build   # build/hostsherlock-email-guard.zip
 ```
+
+`composer build` zips the checkout minus what `.distignore` lists, under a
+`hostsherlock-email-guard/` folder. `tests/PackagingTest.php` holds the
+paths the zip may contain; a new top-level file fails it until it is either
+shipped on purpose or added to `.distignore`.
 
 The suite runs without a WordPress checkout: the engine is plain PHP and the
 adapters touch only the narrow WP surface stubbed in

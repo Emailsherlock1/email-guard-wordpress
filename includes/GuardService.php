@@ -35,6 +35,13 @@ class GuardService {
 	private $reporter;
 
 	/**
+	 * Guard results of this request, keyed by the trimmed address.
+	 *
+	 * @var array<string, \HostSherlock\EmailGuardWp\Guard\Result>
+	 */
+	private $results = array();
+
+	/**
 	 * @param Settings         $settings Plugin settings.
 	 * @param DecisionLog|null $log      Decision log; built from settings when omitted.
 	 * @param Guard|null       $guard    Guard engine override (tests).
@@ -61,10 +68,18 @@ class GuardService {
 			return new Decision( null, false, false );
 		}
 
-		$result = $this->guard()->check( $email );
+		// One address, one API call and one logged decision per request:
+		// WooCommerce checkout with account creation checks the same address
+		// on two hooks.
+		if ( isset( $this->results[ $email ] ) ) {
+			$result = $this->results[ $email ];
+		} else {
+			$result                  = $this->guard()->check( $email );
+			$this->results[ $email ] = $result;
 
-		$this->log->add( $form_id, $result );
-		$this->reporter()->record( $result );
+			$this->log->add( $form_id, $result );
+			$this->reporter()->record( $result );
+		}
 
 		$denied  = $result->is_denied();
 		$flagged = $result->needs_review();

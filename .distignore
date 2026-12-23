@@ -1,0 +1,20 @@
+# Paths left out of the WordPress.org zip (bin/build-zip.php, also read by `wp dist-archive`).
+# The zip keeps only the plugin file, uninstall.php, readme.txt, LICENSE,
+# includes/, assets/ and data/; tests/PackagingTest.php holds that list.
+/.git
+/.gitignore
+/.gitattributes
+/.distignore
+/.phpunit.cache
+/.phpunit.result.cache
+/bin
+/build
+/tests
+/vendor
+/composer.json
+/composer.lock
+/phpcs.xml.dist
+/phpunit.xml.dist
+/README.md
+/CHANGELOG.md
+.DS_Store

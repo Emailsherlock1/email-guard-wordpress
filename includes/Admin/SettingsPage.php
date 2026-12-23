@@ -119,7 +119,11 @@ class SettingsPage {
 		$log = new DecisionLog( $this->plugin->settings() );
 		$log->clear();
 
-		wp_safe_redirect( add_query_arg( array( 'page' => self::PAGE_SLUG, 'log-cleared' => '1' ), admin_url( 'options-general.php' ) ) );
+		$query = array(
+			'page'        => self::PAGE_SLUG,
+			'log-cleared' => '1',
+		);
+		wp_safe_redirect( add_query_arg( $query, admin_url( 'options-general.php' ) ) );
 		exit;
 	}
 

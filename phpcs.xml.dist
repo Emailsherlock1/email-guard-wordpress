@@ -10,10 +10,20 @@
     <exclude-pattern>*/vendor/*</exclude-pattern>
     <exclude-pattern>*/tests/*</exclude-pattern>
     <exclude-pattern>*/data/*</exclude-pattern>
+    <!-- Build tooling runs on the CLI, outside WordPress, and is not in the zip (.distignore). -->
+    <exclude-pattern>*/bin/*</exclude-pattern>
+    <exclude-pattern>*/build/*</exclude-pattern>
 
     <!-- Standards -->
-    <rule ref="WordPress-Extra"/>
-    <rule ref="WordPress-Docs"/>
+    <rule ref="WordPress-Extra">
+        <!-- PSR-4 autoloading (HostSherlock\EmailGuardWp\ -> includes/) needs
+             class-named files; the WordPress file-name rule cannot hold with it. -->
+        <exclude name="WordPress.Files.FileName"/>
+    </rule>
+    <rule ref="WordPress-Docs">
+        <!-- Property docblocks carry only their @var type. -->
+        <exclude name="Generic.Commenting.DocComment.MissingShort"/>
+    </rule>
 
     <!-- PHP version compatibility target (7.4+) -->
     <config name="testVersion" value="7.4-"/>
@@ -21,15 +31,21 @@
     <!-- Text domain must match plugin header -->
     <rule ref="WordPress.WP.I18n">
         <properties>
-            <property name="text_domain" type="array" value="hostsherlock-email-guard"/>
+            <property name="text_domain" type="array">
+                <element value="hostsherlock-email-guard"/>
+            </property>
         </properties>
     </rule>
 
     <!-- Prefix sniff: all global symbols must use one of these prefixes -->
     <rule ref="WordPress.NamingConventions.PrefixAllGlobals">
         <properties>
-            <property name="prefixes" type="array"
-                      value="hostsherlock_email_guard,HostSherlock_Email_Guard,HOSTSHERLOCK_EMAIL_GUARD"/>
+            <property name="prefixes" type="array">
+                <element value="hostsherlock_email_guard"/>
+                <element value="HostSherlock_Email_Guard"/>
+                <element value="HOSTSHERLOCK_EMAIL_GUARD"/>
+                <element value="HostSherlock\EmailGuardWp"/>
+            </property>
         </properties>
     </rule>
 </ruleset>
