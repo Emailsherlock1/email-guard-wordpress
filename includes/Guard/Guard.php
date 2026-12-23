@@ -13,15 +13,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Implements email-guard-spec 1.4.0. Local checks run first and cost
+ * Implements email-guard-spec 1.7.0. Local checks run first and cost
  * nothing. Only addresses that pass them escalate to the Verify API, and
  * only when an api_key is configured. The guard fails open by default: an
  * API outage never blocks a signup.
  */
 class Guard {
 
-	const VERSION      = '0.2.0';
-	const SPEC_VERSION = '1.4.0';
+	const VERSION      = '0.3.0';
+	const SPEC_VERSION = '1.7.0';
 
 	/** API host every remote call goes to unless the base_url filter changes it. */
 	const DEFAULT_BASE_URL = 'https://api.hostsherlock.com';
@@ -104,29 +104,39 @@ class Guard {
 		$api_response = null;
 		// Signals (spec 6.5): boolean response properties that overlay the
 		// verdict. Only the remote check can set them; a local verdict or a
-		// degraded check leaves relay false.
-		$relay          = false;
-		$relay_provider = null;
+		// degraded check leaves every signal false. Keyed by signal name, in
+		// the spec-table order Signal::FIELDS carries.
+		$signals        = array_fill_keys( Signal::names(), false );
+		$signal_details = array_fill_keys( Signal::names(), null );
 
 		if ( null === $verdict && null !== $this->config['api_key'] ) {
 			$api_called = true;
 			try {
 				$api_response = $this->call_api( $address );
-				$verdict      = Verdict::from_api( isset( $api_response['result'] ) ? $api_response['result'] : null );
-				$reason       = isset( $api_response['reason'] ) ? $api_response['reason'] : null;
-				if ( is_string( $reason ) && '' !== $reason ) {
-					$reasons[] = $reason;
-				}
-				$relay    = ( isset( $api_response['relay'] ) ? $api_response['relay'] : null ) === true;
-				$provider = isset( $api_response['relay_provider'] ) ? $api_response['relay_provider'] : null;
-				if ( is_string( $provider ) && '' !== $provider ) {
-					$relay_provider = $provider;
+				if ( ( isset( $api_response['degraded'] ) ? $api_response['degraded'] : null ) === true ) {
+					// Server-signalled degrade (spec 5.2, since 1.7.0): the API
+					// answered but deliberately did not check, e.g. a used-up
+					// monthly quota. No other body field feeds the result, so
+					// result, reason and every signal stay unread and the
+					// signals keep their false default.
+					$verdict  = Verdict::UNKNOWN;
+					$reasons  = self::server_degrade_reasons( $api_response );
+					$degraded = true;
+				} else {
+					$verdict = Verdict::from_api( isset( $api_response['result'] ) ? $api_response['result'] : null );
+					$reason  = isset( $api_response['reason'] ) ? $api_response['reason'] : null;
+					if ( is_string( $reason ) && '' !== $reason ) {
+						$reasons[] = $reason;
+					}
+					list( $signals, $signal_details ) = self::read_signals( $api_response );
 				}
 			} catch ( TransportException $exception ) {
 				$verdict = Verdict::UNKNOWN;
 				// api_unavailable is the stable umbrella for any degraded
-				// check (spec 5.2); the attributed cause rides after it so
-				// telemetry can separate a slow API from an errored one.
+				// check caused by a transport failure (spec 5.2); a
+				// server-signalled degrade above does not carry it. The
+				// attributed cause rides after it so telemetry can separate a
+				// slow API from an errored one.
 				$reasons  = array( Reason::API_UNAVAILABLE );
 				$granular = self::degraded_reason( $exception );
 				if ( null !== $granular ) {
@@ -142,21 +152,27 @@ class Guard {
 
 		// An active signal (true AND listed in block_on/review_on) appends
 		// its reason so telemetry can attribute the decision, even when a
-		// verdict independently produced the same action (spec 6.5).
-		if ( $relay && $this->signal_listed( 'relay' ) ) {
-			$reasons[] = Reason::RELAY;
+		// verdict independently produced the same action (spec 6.5). A
+		// signal's reason is its name, appended in Signal::FIELDS order,
+		// which the vectors compare as a sequence.
+		foreach ( $signals as $name => $is_set ) {
+			if ( $is_set && $this->signal_listed( $name ) ) {
+				$reasons[] = $name;
+			}
 		}
 
 		return new Result(
 			$verdict,
-			$this->resolve_action( $verdict, $degraded, $relay ),
+			$this->resolve_action( $verdict, $degraded, $signals ),
 			$reasons,
 			$degraded,
 			$api_called,
 			$api_response,
-			$relay,
-			$relay_provider,
-			$domain
+			$signals[ Signal::RELAY ],
+			$signal_details[ Signal::RELAY ],
+			$domain,
+			$signals[ Signal::SPAM_TRAP ],
+			$signal_details[ Signal::SPAM_TRAP ]
 		);
 	}
 
@@ -248,33 +264,101 @@ class Guard {
 	}
 
 	/**
+	 * The reasons of a server-signalled degrade (spec 5.2): the strings of
+	 * the body's `decision.reasons`, verbatim and in order, with any
+	 * non-string entry skipped. A missing or malformed list yields no
+	 * reasons, and the degraded flag alone carries the state.
+	 *
+	 * This is the one place the guard reads the response's `decision`
+	 * object, and only on a `degraded: true` body (spec 5.1): the reasons
+	 * label the result, the action still comes from fail_open alone.
+	 *
+	 * @param array $response Decoded API response.
+	 * @return string[]
+	 */
+	private static function server_degrade_reasons( array $response ) {
+		$decision = isset( $response['decision'] ) ? $response['decision'] : null;
+		$listed   = is_array( $decision ) && isset( $decision['reasons'] ) ? $decision['reasons'] : null;
+		if ( ! is_array( $listed ) ) {
+			return array();
+		}
+
+		return array_values( array_filter( $listed, 'is_string' ) );
+	}
+
+	/**
+	 * Reads every signal (spec 6.5) out of one API response.
+	 *
+	 * A signal is true only on a literal boolean true, so a missing field, a
+	 * null, or a truthy string never fires it. The detail field is kept only
+	 * when its signal is true and it is a non-empty string.
+	 *
+	 * @param array $response Decoded API response.
+	 * @return array Two maps keyed by signal name: signals (bool), details (string|null).
+	 */
+	private static function read_signals( array $response ) {
+		$signals = array();
+		$details = array();
+		foreach ( Signal::FIELDS as $name => $fields ) {
+			list( $source_field, $detail_field ) = $fields;
+
+			$signals[ $name ] = ( isset( $response[ $source_field ] ) ? $response[ $source_field ] : null ) === true;
+			$detail           = isset( $response[ $detail_field ] ) ? $response[ $detail_field ] : null;
+			$details[ $name ] = $signals[ $name ] && is_string( $detail ) && '' !== $detail ? $detail : null;
+		}
+
+		return array( $signals, $details );
+	}
+
+	/**
 	 * Action resolution per spec section 6.4.
 	 *
 	 * @param string $verdict  Verdict constant.
 	 * @param bool   $degraded Whether the check degraded.
-	 * @param bool   $relay    The relay signal.
+	 * @param array  $signals  Every known signal name => true when the response set it.
 	 * @return string Action constant.
 	 */
-	private function resolve_action( $verdict, $degraded, $relay ) {
+	private function resolve_action( $verdict, $degraded, array $signals ) {
 		if ( $degraded ) {
 			// Degradation bypasses block_on/review_on entirely (spec 6.4):
 			// blocking "unknown" is a statement about answered unknowns, not
-			// about outages. fail_open alone decides here.
+			// about outages or a used-up quota. fail_open alone decides here.
+			// Signals never fire on a degraded check (all false).
 			return $this->config['fail_open'] ? Action::ALLOW : Action::DENY;
 		}
-		// A verdict OR an active relay signal can deny; deny beats review.
-		if ( in_array( $verdict, $this->config['block_on'], true )
-			|| ( $relay && in_array( 'relay', $this->config['block_on'], true ) )
-		) {
+		// A verdict OR any signal the response set can deny; deny beats
+		// review, and two active signals still produce one action.
+		if ( self::policy_matches( $verdict, $signals, $this->config['block_on'] ) ) {
 			return Action::DENY;
 		}
-		if ( in_array( $verdict, $this->config['review_on'], true )
-			|| ( $relay && in_array( 'relay', $this->config['review_on'], true ) )
-		) {
+		if ( self::policy_matches( $verdict, $signals, $this->config['review_on'] ) ) {
 			return Action::REVIEW;
 		}
 
 		return Action::ALLOW;
+	}
+
+	/**
+	 * True when one policy list (block_on or review_on) names the verdict or
+	 * a signal the response set. An unknown token matches nothing and is not
+	 * an error (spec 6.3).
+	 *
+	 * @param string   $verdict Verdict constant.
+	 * @param array    $signals Signal name => bool.
+	 * @param string[] $policy  block_on or review_on.
+	 * @return bool
+	 */
+	private static function policy_matches( $verdict, array $signals, array $policy ) {
+		if ( in_array( $verdict, $policy, true ) ) {
+			return true;
+		}
+		foreach ( $signals as $name => $is_set ) {
+			if ( $is_set && in_array( $name, $policy, true ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**

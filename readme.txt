@@ -4,7 +4,7 @@ Tags: email validation, disposable email, spam, comments, registration
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.2.0
+Stable tag: 0.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -44,9 +44,9 @@ Each form has its own on/off toggle. The adapters for WooCommerce and the form p
 
 **You decide the policy**
 
-For each verdict class (invalid, disposable, role, catch-all, unverifiable) and for the relay signal, you choose: block the submission, flag it, or allow it. Flagged comments go to the moderation queue; other flagged submissions pass and show up in the decision log. Defaults: invalid and disposable are blocked, relay addresses are flagged, everything else passes.
+For each verdict class (invalid, disposable, role, catch-all, unverifiable) and for two signals, relay services and spam traps, you choose: block the submission, flag it, or allow it. Flagged comments go to the moderation queue; other flagged submissions pass and show up in the decision log. Defaults: invalid and disposable are blocked, relay addresses and spam traps are flagged, everything else passes.
 
-If the API is unreachable, the guard degrades to its local checks and, by default, lets unverifiable submissions through. Your form never breaks because of our API.
+If the API is unreachable, or answers that your account's monthly Email Guard quota is used up, the guard degrades to its local checks and, by default, lets unverifiable submissions through. Your form never breaks because of our API.
 
 **Privacy**
 
@@ -91,6 +91,10 @@ Yes. Implement the `AdapterInterface` and add your adapter through the `hostsher
 Check the decision log under Settings > Email Guard. Each decision lists its reasons. If a domain is wrongly on the disposable list, report it to HostSherlock support.
 
 == Changelog ==
+
+= 0.3.0 =
+* New policy row for spam traps: addresses whose mail server is a known or suspected spam trap. Flagged by default.
+* When your monthly Email Guard quota is used up, the API says so and the plugin treats it like an outage: by default the submission passes on the local checks. Before, a policy that blocks unverifiable addresses rejected every submission until the next month.
 
 = 0.2.0 =
 * The plugin calls the API at `api.hostsherlock.com`. Earlier versions call `api.emailsherlock.com`, which keeps working until a date we announce separately, so update before then. A `hostsherlock_email_guard_base_url` filter you set still wins.

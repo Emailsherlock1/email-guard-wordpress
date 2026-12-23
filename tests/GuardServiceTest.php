@@ -158,6 +158,63 @@ final class GuardServiceTest extends TestCase {
 		$this->assertSame( 'SimpleLogin', $decision->result->relay_provider );
 	}
 
+	public function testSpamTrapFlagDefaultMarksTrapAddress(): void {
+		$transport = MockTransport::responding_with(
+			array(
+				'result'         => 'valid',
+				'spam_trap'      => true,
+				'spam_trap_type' => 'known_trap_domain',
+			)
+		);
+		$service   = $this->service( array( 'api_key' => 'k' ), $transport );
+
+		$decision = $service->check( 'jane@trap-corp.com', 'registration' );
+
+		$this->assertTrue( $decision->is_flagged() );
+		$this->assertSame( 'valid', $decision->result->verdict );
+		$this->assertSame( array( 'spam_trap' ), $decision->result->reasons );
+		$this->assertTrue( $decision->result->spam_trap );
+		$this->assertSame( 'known_trap_domain', $decision->result->spam_trap_type );
+		$this->assertFalse( $decision->result->relay );
+	}
+
+	/**
+	 * The ticket's case: a site that blocks unknown addresses, and an
+	 * account whose monthly guard quota is used up. The server's degrade
+	 * must pass the signup, not read as an answered unknown.
+	 */
+	public function testServerDegradeAllowsEvenWhenUnknownIsBlocked(): void {
+		$transport = MockTransport::responding_with(
+			array(
+				'result'    => 'unknown',
+				'degraded'  => true,
+				'spam_trap' => true,
+				'decision'  => array(
+					'recommendation' => 'review',
+					'reasons'        => array( 'quota_exhausted' ),
+				),
+			)
+		);
+		$service   = $this->service(
+			array(
+				'api_key'         => 'k',
+				'verdict_actions' => array(
+					'unknown'   => 'block',
+					'spam_trap' => 'block',
+				),
+			),
+			$transport
+		);
+
+		$decision = $service->check( 'jane@realcompany.com', 'registration' );
+
+		$this->assertTrue( $decision->is_allowed() );
+		$this->assertTrue( $decision->result->degraded );
+		$this->assertSame( 'unknown', $decision->result->verdict );
+		$this->assertSame( array( 'quota_exhausted' ), $decision->result->reasons );
+		$this->assertFalse( $decision->result->spam_trap );
+	}
+
 	public function testNoApiKeyMeansLocalOnlyAndNoTelemetry(): void {
 		$transport = MockTransport::responding_with( array(), 202 );
 		$service   = $this->service( array(), $transport );

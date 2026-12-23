@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.3.0
+
+Conformant to email-guard-spec 1.7.0 (was 1.4.0); the vendored vectors now
+include `spam-trap.json` and `fo-013` to `fo-021` in `fail-open.json`.
+
+- Spec 1.5.0: the `spam_trap` signal. A response with `spam_trap: true`
+  fires it when the policy lists `spam_trap`; `spam_trap_type` rides along on
+  the result, informational. The settings screen has a policy row for it,
+  default flag. Two active signals give one action and one reason each,
+  appended in the order of the spec's signal table (`relay`, `spam_trap`).
+  The signal vocabulary lives in one class, `Guard\Signal`.
+- Spec 1.7.0: the server-signalled degrade. A 2xx response with
+  `degraded: true` (the API sends it when the account's monthly guard quota
+  is used up) is a degraded check: verdict `unknown`, no signal, and
+  `fail_open` alone decides, so a policy that blocks `unknown` no longer
+  rejects every submission until the month turns. The reasons come from
+  `decision.reasons` (today `quota_exhausted`); no other body field is read.
+  `api_unavailable` now marks only a degrade caused by a transport failure.
+- Spec 1.6.0 (`property_key` on telemetry events) needed no change: the
+  reporter already sent the site key as `property_key` and omits it when
+  none is set.
+- `Guard::SPEC_VERSION` is `1.7.0`, so telemetry events report it.
+
 ## 0.2.0
 
 - The default API host is `https://api.hostsherlock.com`. Until 0.1.1 the

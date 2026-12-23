@@ -8,6 +8,7 @@
 namespace HostSherlock\EmailGuardWp;
 
 use HostSherlock\EmailGuardWp\Guard\Guard;
+use HostSherlock\EmailGuardWp\Guard\Signal;
 use HostSherlock\EmailGuardWp\Guard\Verdict;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -30,9 +31,9 @@ class Settings {
 
 	/**
 	 * Decision tokens you can act on: verdicts (minus `valid`, which is
-	 * always allowed) plus the `relay` signal.
+	 * always allowed) plus the signals (spec 6.5).
 	 */
-	const POLICY_TOKENS = array( 'invalid', 'disposable', 'role', 'catch_all', 'unknown', 'relay' );
+	const POLICY_TOKENS = array( 'invalid', 'disposable', 'role', 'catch_all', 'unknown', Signal::RELAY, Signal::SPAM_TRAP );
 
 	/** @var array|null Cached merged settings. */
 	private $settings = null;
@@ -52,6 +53,7 @@ class Settings {
 				'catch_all'  => self::ACTION_ALLOW,
 				'unknown'    => self::ACTION_ALLOW,
 				'relay'      => self::ACTION_FLAG,
+				'spam_trap'  => self::ACTION_FLAG,
 			),
 			'forms'           => array(
 				'comments'         => true,
