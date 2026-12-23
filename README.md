@@ -65,7 +65,7 @@ hostsherlock-email-guard.php          plugin header + autoloader + boot
 includes/Guard/          the ported decision engine (spec 1.7.0)
 includes/Adapters/       one class per form surface
 includes/Admin/          settings screen + ajax connection test
-data/                    bundled disposable snapshot (json)
+data/                    bundled disposable snapshot (json) + its upstream licence
 tests/                   PHPUnit suite incl. vendored conformance vectors
 bin/build-zip.php        builds the WordPress.org zip (not shipped)
 ```

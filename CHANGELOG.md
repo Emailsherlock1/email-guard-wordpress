@@ -10,6 +10,8 @@
 - Uninstall removes the options on every site of a network, not only the
   first 100.
 - `vendor/bin/phpcs` is clean.
+- `data/LICENSE` carries the MIT notice of disposable/disposable-email-domains,
+  the source of the bundled list; `readme.txt` names it too.
 - The connection test shows WordPress's own error text when the API cannot
   be reached, without the "Verify API request failed" prefix (the test
   calls the events endpoint).

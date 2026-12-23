@@ -20,6 +20,8 @@ Blocks disposable and undeliverable emails in comments, signup, WooCommerce, Con
 * reserved domains that can never receive mail (`.test`, `.invalid`, `example.com`, and friends, per RFC 2606 and RFC 6761)
 * a bundled snapshot of 70,000+ disposable-mail domains
 
+The bundled list is built from [disposable/disposable-email-domains](https://github.com/disposable/disposable-email-domains) (MIT License, full notice in `data/LICENSE`) plus domains HostSherlock detected itself.
+
 **What a HostSherlock API key adds:**
 
 * live MX and mailbox verification through the HostSherlock Verify API
