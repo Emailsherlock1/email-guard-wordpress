@@ -158,6 +158,9 @@ class Plugin {
 
 			$test = new Admin\ConnectionTest( $this->settings );
 			$test->register();
+
+			$notice = new Admin\KeyNotice( $this->settings, new KeyStatus( $this->settings ) );
+			$notice->register();
 		}
 	}
 }

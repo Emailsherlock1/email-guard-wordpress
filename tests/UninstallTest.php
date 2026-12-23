@@ -1,6 +1,6 @@
 <?php
 /**
- * Uninstall: options are removed on every site of a network, past the
+ * Uninstall: options and transients are removed on every site of a network, past the
  * 100-site default page of get_sites().
  *
  * The multisite stubs live here, not in wp-stubs.php: only this test needs
@@ -38,6 +38,7 @@ namespace {
 
 namespace HostSherlock\EmailGuardWp\Tests {
 
+	use HostSherlock\EmailGuardWp\KeyStatus;
 	use PHPUnit\Framework\TestCase;
 
 	final class UninstallTest extends TestCase {
@@ -53,16 +54,19 @@ namespace HostSherlock\EmailGuardWp\Tests {
 			}
 		}
 
-		public function testSingleSiteRemovesBothOptions(): void {
+		public function testSingleSiteRemovesOptionsAndTransients(): void {
 			update_option( 'hostsherlock_email_guard_settings', array( 'api_key' => 'k' ) );
 			update_option( 'hostsherlock_email_guard_log', array( 'entry' ) );
 			update_option( 'unrelated_option', 'stays' );
+			set_transient( KeyStatus::REFUSAL_TRANSIENT, array( 'code' => 'c' ) );
+			set_transient( KeyStatus::ACCOUNT_TRANSIENT, array( 'total' => 1 ) );
 
 			$this->runUninstall();
 
 			$this->assertFalse( get_option( 'hostsherlock_email_guard_settings' ) );
 			$this->assertFalse( get_option( 'hostsherlock_email_guard_log' ) );
 			$this->assertSame( 'stays', get_option( 'unrelated_option' ) );
+			$this->assertSame( array(), $GLOBALS['wp_stub_transients'] );
 			$this->assertSame( array(), $GLOBALS['uninstall_test_switched'] );
 		}
 

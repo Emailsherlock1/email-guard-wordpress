@@ -1,7 +1,8 @@
 <?php
 /**
  * The connection test: without the opt-in it reads the account status and
- * sends nothing to /v1/guard/events, with it one test event goes out.
+ * sends nothing to /v1/guard/events, with it one test event goes out. Both ways
+ * fill the account card on the settings screen.
  */
 
 namespace {
@@ -12,9 +13,13 @@ namespace {
 		/** @var bool */
 		public $success;
 
-		public function __construct( bool $success, string $message ) {
-			parent::__construct( $message );
+		/** @var array */
+		public $data;
+
+		public function __construct( bool $success, array $data ) {
+			parent::__construct( $data['message'] );
 			$this->success = $success;
+			$this->data    = $data;
 		}
 	}
 
@@ -22,22 +27,21 @@ namespace {
 		return 1;
 	}
 
-	function current_user_can( $capability ) {
-		return true;
-	}
-
 	function wp_send_json_success( $data = null, $status_code = null ) {
-		throw new Connection_Test_Json_Sent( true, $data['message'] );
+		throw new Connection_Test_Json_Sent( true, $data );
 	}
 
 	function wp_send_json_error( $data = null, $status_code = null ) {
-		throw new Connection_Test_Json_Sent( false, $data['message'] );
+		throw new Connection_Test_Json_Sent( false, $data );
 	}
 }
 
 namespace HostSherlock\EmailGuardWp\Tests {
 
 	use HostSherlock\EmailGuardWp\Admin\ConnectionTest;
+	use HostSherlock\EmailGuardWp\Admin\SettingsPage;
+	use HostSherlock\EmailGuardWp\KeyStatus;
+	use HostSherlock\EmailGuardWp\Plugin;
 	use HostSherlock\EmailGuardWp\Settings;
 	use PHPUnit\Framework\TestCase;
 
@@ -57,8 +61,13 @@ namespace HostSherlock\EmailGuardWp\Tests {
 		 * @param int   $code   HTTP status the API answers.
 		 */
 		private function run_test( array $stored, int $code ): \Connection_Test_Json_Sent {
-			update_option( Settings::OPTION, $stored );
 			$GLOBALS['wp_stub_http_response'] = array( 'code' => $code, 'body' => '{}' );
+
+			return $this->handle( $stored );
+		}
+
+		private function handle( array $stored ): \Connection_Test_Json_Sent {
+			update_option( Settings::OPTION, $stored );
 
 			try {
 				( new ConnectionTest( new Settings() ) )->handle();
@@ -88,13 +97,101 @@ namespace HostSherlock\EmailGuardWp\Tests {
 			$sent = $this->run_test( array( 'api_key' => 'k', 'site_key' => 'site-1', 'send_events' => true ), 202 );
 
 			$this->assertTrue( $sent->success );
-			$this->assertCount( 1, $GLOBALS['wp_stub_http_requests'] );
+			$this->assertSame(
+				array( 'https://api.hostsherlock.com/v1/guard/events', 'https://api.hostsherlock.com/v1/credits' ),
+				array_column( $GLOBALS['wp_stub_http_requests'], 'url' )
+			);
 			$request = $GLOBALS['wp_stub_http_requests'][0];
-			$this->assertSame( 'https://api.hostsherlock.com/v1/guard/events', $request['url'] );
 			$event = json_decode( $request['args']['body'], true )['events'][0];
 			$this->assertNull( $event['domain'] );
 			$this->assertSame( array( 'connection_test' ), $event['reasons'] );
 			$this->assertSame( 'site-1', $event['property_key'] );
+		}
+
+		/** Events endpoint 202, credits endpoint 200 with this balance on plan "Free". */
+		private function answer_with_balance( int $total ): void {
+			$GLOBALS['wp_stub_http_response'] = static function ( string $url ) use ( $total ) {
+				return false !== strpos( $url, '/v1/credits' )
+					? array( 'code' => 200, 'body' => (string) json_encode( array( 'credits' => array( 'total' => $total ), 'plan' => 'Free' ) ) )
+					: array( 'code' => 202, 'body' => '{}' );
+			};
+		}
+
+		/** The settings screen as a fresh page load renders it. */
+		private function settings_screen(): string {
+			$property = new \ReflectionProperty( Plugin::class, 'instance' );
+			if ( PHP_VERSION_ID < 80100 ) {
+				$property->setAccessible( true );
+			}
+			$property->setValue( null, null );
+			$page = new SettingsPage( Plugin::boot() );
+			$property->setValue( null, null );
+
+			ob_start();
+			$page->render();
+
+			return (string) ob_get_clean();
+		}
+
+		/**
+		 * @dataProvider eventSettings
+		 */
+		public function testSettingsScreenShowsBalanceAndPlanAfterTheTest( bool $send_events ): void {
+			$stored = array( 'api_key' => 'k', 'send_events' => $send_events );
+			update_option( Settings::OPTION, $stored );
+			$this->assertMatchesRegularExpression( '/id="hostsherlock-email-guard-account" hidden/', $this->settings_screen() );
+
+			$this->answer_with_balance( 1240 );
+			$sent = $this->handle( $stored );
+			$this->assertSame( '1,240', $sent->data['account']['balance'] );
+			$this->assertSame( 'Free', $sent->data['account']['plan'] );
+
+			$GLOBALS['wp_stub_http_requests'] = array();
+			$screen = $this->settings_screen();
+			$this->assertStringContainsString( '<strong data-field="balance">1,240</strong>', $screen );
+			$this->assertStringContainsString( '<strong data-field="plan">Free</strong>', $screen );
+			$this->assertDoesNotMatchRegularExpression( '/id="hostsherlock-email-guard-account" hidden/', $screen );
+			// Rendering reads the snapshot, never the API.
+			$this->assertSame( array(), $GLOBALS['wp_stub_http_requests'] );
+
+			// Another key: the snapshot is not its account.
+			update_option( Settings::OPTION, array( 'api_key' => 'other' ) );
+			$this->assertStringNotContainsString( '1,240', $this->settings_screen() );
+		}
+
+		public static function eventSettings(): array {
+			return array( 'events off' => array( false ), 'events on' => array( true ) );
+		}
+
+		public function testFailedAccountReadAfterTheEventLeavesTheTestPassed(): void {
+			$GLOBALS['wp_stub_http_response'] = static function ( string $url ) {
+				return false !== strpos( $url, '/v1/credits' )
+					? new \WP_Error( 'http_request_failed', 'cURL error 28: Operation timed out' )
+					: array( 'code' => 202, 'body' => '{}' );
+			};
+
+			$sent = $this->handle( array( 'api_key' => 'k', 'send_events' => true ) );
+
+			$this->assertTrue( $sent->success );
+			$this->assertArrayNotHasKey( 'account', $sent->data );
+		}
+
+		public function testCreditsOnTheAccountRemoveTheRefusalAndAnEmptyBalanceKeepsIt(): void {
+			$refusal = array( 'key' => hash( 'sha256', 'k' ), 'code' => 'insufficient_credits', 'time' => 1 );
+			set_transient( KeyStatus::REFUSAL_TRANSIENT, $refusal );
+
+			$this->answer_with_balance( 0 );
+			$this->handle( array( 'api_key' => 'k' ) );
+			$this->assertSame( $refusal, get_transient( KeyStatus::REFUSAL_TRANSIENT ) );
+
+			$this->answer_with_balance( 5 );
+			$_POST = array( 'api_key' => 'typed-other-key' );
+			$this->handle( array( 'api_key' => 'k' ) );
+			$this->assertSame( $refusal, get_transient( KeyStatus::REFUSAL_TRANSIENT ) );
+
+			$_POST = array();
+			$this->handle( array( 'api_key' => 'k' ) );
+			$this->assertFalse( get_transient( KeyStatus::REFUSAL_TRANSIENT ) );
 		}
 
 		public function testRefusedKeyNamesTheScopeOfTheEndpointItAsked(): void {

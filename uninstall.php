@@ -1,7 +1,7 @@
 <?php
 /**
- * Uninstall: remove every option the plugin created. No custom tables, no
- * transients, no user meta.
+ * Uninstall: remove every option and transient the plugin created. No custom
+ * tables, no user meta.
  *
  * @package HostSherlock\EmailGuardWp
  */
@@ -13,6 +13,11 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 $hostsherlock_email_guard_options = array(
 	'hostsherlock_email_guard_settings',
 	'hostsherlock_email_guard_log',
+);
+
+$hostsherlock_email_guard_transients = array(
+	'hostsherlock_email_guard_refusal',
+	'hostsherlock_email_guard_account',
 );
 
 if ( is_multisite() && function_exists( 'get_sites' ) ) {
@@ -28,10 +33,16 @@ if ( is_multisite() && function_exists( 'get_sites' ) ) {
 		foreach ( $hostsherlock_email_guard_options as $hostsherlock_email_guard_option ) {
 			delete_option( $hostsherlock_email_guard_option );
 		}
+		foreach ( $hostsherlock_email_guard_transients as $hostsherlock_email_guard_transient ) {
+			delete_transient( $hostsherlock_email_guard_transient );
+		}
 		restore_current_blog();
 	}
 } else {
 	foreach ( $hostsherlock_email_guard_options as $hostsherlock_email_guard_option ) {
 		delete_option( $hostsherlock_email_guard_option );
+	}
+	foreach ( $hostsherlock_email_guard_transients as $hostsherlock_email_guard_transient ) {
+		delete_transient( $hostsherlock_email_guard_transient );
 	}
 }

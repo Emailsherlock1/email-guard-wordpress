@@ -89,8 +89,8 @@ Every request carries your API key, the name and version of this plugin in the u
 
 **3. Connection test: only when you press "Test connection"**
 
-* While decision events are off, it reads your account status from `GET /v1/credits`. Nothing but the key is sent.
-* While they are on, it sends one decision event without a domain, with the reason `connection_test`.
+* It reads your credit balance and plan from `GET /v1/credits` and shows them on the settings screen. Nothing but the key is sent.
+* While decision events are on, it first sends one decision event without a domain, with the reason `connection_test`.
 
 This service is provided by HostSherlock: [terms of service](https://www.hostsherlock.com/terms), [privacy policy](https://www.hostsherlock.com/privacy).
 
@@ -110,6 +110,10 @@ Yes. Syntax, reserved domains, and the bundled disposable list run locally and b
 = Will an API outage block my visitors? =
 
 No. A failed API call degrades the check to the local rules, and by default the submission passes. You can flip this under Policy if you prefer to fail closed.
+
+= What happens when my credits run out? =
+
+The HostSherlock API then refuses the live check, and the guard falls back to its local rules like in an outage. Administrators see a notice with the reason on the dashboard and under Settings > Email Guard, until a live check works again.
 
 = What data leaves my site? =
 

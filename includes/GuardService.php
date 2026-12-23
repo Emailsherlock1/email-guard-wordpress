@@ -16,8 +16,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 /**
  * One entry point for every adapter: check() runs the guard, writes the
- * local decision log, queues the telemetry event (sent only when the site
- * owner turned decision events on), and maps the spec action
+ * local decision log, remembers whether the API refused the key for lack of
+ * credits, queues the telemetry event (sent only when the site owner turned
+ * decision events on), and maps the spec action
  * (allow / deny / review) onto what a WordPress form can do (pass / reject
  * with message / pass but flag).
  */
@@ -28,6 +29,9 @@ class GuardService {
 
 	/** @var DecisionLog */
 	private $log;
+
+	/** @var KeyStatus */
+	private $key_status;
 
 	/** @var Guard|null Lazily built from settings. */
 	private $guard;
@@ -53,6 +57,8 @@ class GuardService {
 		$this->log      = null !== $log ? $log : new DecisionLog( $settings );
 		$this->guard    = $guard;
 		$this->reporter = $reporter;
+
+		$this->key_status = new KeyStatus( $settings );
 	}
 
 	/**
@@ -79,6 +85,7 @@ class GuardService {
 			$this->results[ $email ] = $result;
 
 			$this->log->add( $form_id, $result );
+			$this->key_status->record_check( $result );
 			$this->reporter()->record( $result );
 		}
 

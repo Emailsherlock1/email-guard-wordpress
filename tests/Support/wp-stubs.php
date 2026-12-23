@@ -8,12 +8,18 @@
  * CF7 validation result) belong in the test file that needs them, not here.
  */
 
-$GLOBALS['wp_stub_options'] = array();
-$GLOBALS['wp_stub_filters'] = array();
+define( 'MONTH_IN_SECONDS', 30 * 86400 );
+
+$GLOBALS['wp_stub_options']    = array();
+$GLOBALS['wp_stub_transients'] = array();
+$GLOBALS['wp_stub_filters']    = array();
+
+/** Id of the current admin screen. */
+$GLOBALS['wp_stub_screen'] = 'dashboard';
 
 /** Every request made through the WordPress HTTP API: method, url, args. */
 $GLOBALS['wp_stub_http_requests'] = array();
-/** What the next requests answer: a WP_Error or array( 'code' => int, 'body' => string ). */
+/** What the next requests answer: a WP_Error, array( 'code' => int, 'body' => string ), or a Closure from the URL to one of them. */
 $GLOBALS['wp_stub_http_response'] = array( 'code' => 200, 'body' => '{}' );
 
 /**
@@ -23,6 +29,9 @@ function wp_stubs_reset() {
 	$GLOBALS['wp_stub_options'] = array();
 	$GLOBALS['wp_stub_filters'] = array();
 
+	$GLOBALS['wp_stub_transients'] = array();
+	$GLOBALS['wp_stub_screen']     = 'dashboard';
+
 	$GLOBALS['wp_stub_http_requests'] = array();
 	$GLOBALS['wp_stub_http_response'] = array( 'code' => 200, 'body' => '{}' );
 }
@@ -30,13 +39,19 @@ function wp_stubs_reset() {
 function wp_remote_post( $url, $args = array() ) {
 	$GLOBALS['wp_stub_http_requests'][] = array( 'method' => 'POST', 'url' => $url, 'args' => $args );
 
-	return $GLOBALS['wp_stub_http_response'];
+	return wp_stub_http_answer( $url );
 }
 
 function wp_remote_get( $url, $args = array() ) {
 	$GLOBALS['wp_stub_http_requests'][] = array( 'method' => 'GET', 'url' => $url, 'args' => $args );
 
-	return $GLOBALS['wp_stub_http_response'];
+	return wp_stub_http_answer( $url );
+}
+
+function wp_stub_http_answer( $url ) {
+	$response = $GLOBALS['wp_stub_http_response'];
+
+	return $response instanceof Closure ? $response( $url ) : $response;
 }
 
 function wp_remote_retrieve_response_code( $response ) {
@@ -100,6 +115,60 @@ function delete_option( $name ) {
 	unset( $GLOBALS['wp_stub_options'][ $name ] );
 
 	return true;
+}
+
+function get_transient( $name ) {
+	return $GLOBALS['wp_stub_transients'][ $name ] ?? false;
+}
+
+function set_transient( $name, $value, $expiration = 0 ) {
+	$GLOBALS['wp_stub_transients'][ $name ] = $value;
+
+	return true;
+}
+
+function delete_transient( $name ) {
+	unset( $GLOBALS['wp_stub_transients'][ $name ] );
+
+	return true;
+}
+
+function current_user_can( $capability ) {
+	return true;
+}
+
+function get_current_screen() {
+	return (object) array( 'id' => $GLOBALS['wp_stub_screen'] );
+}
+
+function wp_date( $format, $timestamp = null ) {
+	return gmdate( $format, $timestamp );
+}
+
+function number_format_i18n( $number ) {
+	return number_format( $number );
+}
+
+function esc_html_e( $text, $domain = 'default' ) {
+	echo esc_html( $text );
+}
+
+function admin_url( $path = '' ) {
+	return 'https://example.test/wp-admin/' . $path;
+}
+
+function settings_fields( $group ) {
+}
+
+function submit_button() {
+}
+
+function checked( $checked ) {
+	echo $checked ? 'checked' : '';
+}
+
+function selected( $selected, $current ) {
+	echo $selected === $current ? 'selected' : '';
 }
 
 function __( $text, $domain = 'default' ) {
