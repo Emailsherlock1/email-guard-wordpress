@@ -7,7 +7,7 @@ blocks junk email addresses at form submit, before they reach your database.
 every disposable address. This plugin ports
 [email-guard-core-php](https://github.com/Emailsherlock1/email-guard-core-php)
 to the WordPress runtime (PHP 7.4+, WP HTTP API, no composer at runtime):
-syntax profile, reserved TLDs, 70k+ disposable domains, all checked locally
+syntax profile, reserved TLDs, 119k+ disposable domains, all checked locally
 with zero latency. A [HostSherlock API key](https://www.hostsherlock.com/api/docs)
 adds live MX, SMTP probe, a fresh disposable list, relay and spam-trap
 detection, and the guard dashboard.
@@ -73,7 +73,7 @@ hostsherlock-email-guard.php          plugin header + autoloader + boot
 includes/Guard/          the ported decision engine (spec 1.7.0)
 includes/Adapters/       one class per form surface
 includes/Admin/          settings screen + ajax connection test
-data/                    bundled disposable snapshot (json)
+data/                    bundled disposable snapshot (json) + its upstream licence
 tests/                   PHPUnit suite incl. vendored conformance vectors
 bin/build-zip.php        builds the WordPress.org zip (not shipped)
 ```
@@ -86,6 +86,16 @@ composer test
 vendor/bin/phpcs
 composer build   # build/hostsherlock-email-guard.zip
 ```
+
+`vendor/bin/phpcs` checks the WordPress standards and, through
+PHPCompatibilityWP with `testVersion 7.4-`, any syntax or function newer
+than PHP 7.4. The PHP 8 sniffs exist only in the PHPCompatibility 10 alphas,
+so `composer.json` pins those. `composer.lock` is resolved for PHP 7.4
+(`config.platform.php`), so it installs on 7.4 and on 8.x alike; run
+`composer update` with that setting left in place.
+
+GitHub Actions (`.github/workflows/ci.yml`) runs PHPUnit and phpcs on
+PHP 7.4 and 8.5 for every pull request and every push to `main`.
 
 `composer build` zips the checkout minus what `.distignore` lists, under a
 `hostsherlock-email-guard/` folder. `tests/PackagingTest.php` holds the

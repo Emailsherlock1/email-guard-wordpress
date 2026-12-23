@@ -61,6 +61,7 @@ final class PackagingTest extends TestCase {
 
 		$this->assertContains( 'hostsherlock-email-guard/includes/GuardService.php', $entries );
 		$this->assertContains( 'hostsherlock-email-guard/data/disposable-snapshot.json', $entries );
+		$this->assertContains( 'hostsherlock-email-guard/data/LICENSE', $entries );
 		$this->assertContains( 'hostsherlock-email-guard/assets/admin.js', $entries );
 	}
 

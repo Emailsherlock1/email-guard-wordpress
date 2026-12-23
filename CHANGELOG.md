@@ -21,6 +21,12 @@
 - Uninstall removes the options on every site of a network, not only the
   first 100.
 - `vendor/bin/phpcs` is clean.
+- `data/LICENSE` carries the MIT notice of disposable/disposable-email-domains,
+  the source of the bundled list; `readme.txt` names it too.
+- Bundled disposable snapshot refreshed: version 2026.12.23, 119,603 domains
+  (was 2026.06.13, 73,537).
+- `vendor/bin/phpcs` checks PHP 7.4 compatibility (PHPCompatibilityWP), and
+  CI runs PHPUnit and phpcs on PHP 7.4 and 8.5.
 - The connection test shows WordPress's own error text when the API cannot
   be reached, without the "Verify API request failed" prefix (the test
   calls the events endpoint).
