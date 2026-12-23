@@ -21,7 +21,7 @@ set (vendored under `tests/vectors/`).
 |---|---|---|
 | Comments | `pre_comment_approved` | always |
 | Registration | `registration_errors` | always |
-| WooCommerce checkout + registration | `woocommerce_after_checkout_validation`, `woocommerce_registration_errors` | WooCommerce installed |
+| WooCommerce checkout (block and classic) + registration | `woocommerce_store_api_checkout_update_order_from_request` (Checkout block), `woocommerce_after_checkout_validation` (classic checkout), `woocommerce_registration_errors` | WooCommerce installed |
 | Contact Form 7 | `wpcf7_validate_email(*)` | CF7 installed |
 | WPForms | `wpforms_process` | WPForms installed |
 | Gravity Forms | `gform_field_validation` | Gravity Forms installed |
