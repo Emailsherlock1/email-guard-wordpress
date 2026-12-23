@@ -2,12 +2,21 @@
 
 ## Unreleased
 
+- A key the API refuses for lack of credits is visible: an HTTP 402 on the
+  verify call (`verify_allowance_exhausted`, `insufficient_credits`) puts a
+  notice on the dashboard and the settings screen, with the reason and a link
+  to the billing page. It goes away after the next live check that works or a
+  connection test that finds credits. A timeout or an outage shows nothing,
+  and the form decision on a 402 is unchanged (`fail_open` decides).
+- The settings screen shows credit balance and plan from `GET /v1/credits`,
+  as of the last connection test. With decision events on, the test now reads
+  that endpoint after its test event.
 - Decision events are opt-in: the new setting `send_events` ("Send decision
   events to my HostSherlock dashboard") is off by default, also for sites that
   already have a key, and nothing goes to `POST /v1/guard/events` while it is
   off. The verify call stays on with the key.
-- The connection test reads `GET /v1/credits` while decision events are off;
-  it used to send a test event either way.
+- The connection test sends no test event while decision events are off; it
+  used to send one either way.
 - The user agent no longer carries the site URL.
 - `readme.txt` lists every endpoint, every field sent and what a verify call
   stores; the plugin registers the same as suggested privacy policy text.

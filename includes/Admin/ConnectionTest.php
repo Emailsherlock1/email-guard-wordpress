@@ -10,6 +10,7 @@ namespace HostSherlock\EmailGuardWp\Admin;
 use HostSherlock\EmailGuardWp\Guard\Guard;
 use HostSherlock\EmailGuardWp\Guard\TransportException;
 use HostSherlock\EmailGuardWp\Guard\TransportResponse;
+use HostSherlock\EmailGuardWp\KeyStatus;
 use HostSherlock\EmailGuardWp\Settings;
 use HostSherlock\EmailGuardWp\WpTransport;
 
@@ -25,7 +26,10 @@ if ( ! defined( 'ABSPATH' ) ) {
  *   account status. Nothing goes to /v1/guard/events without the opt-in.
  * - Decision events on: one event to POST /v1/guard/events, the path the
  *   plugin uses in production, including the site key. It carries no domain,
- *   only the reason tag "connection_test".
+ *   only the reason tag "connection_test". Once it is accepted, GET
+ *   /v1/credits is read as well.
+ *
+ * The account status feeds the card on the settings screen (AccountCard).
  *
  * The saved setting decides, so a box ticked but not saved sends no event.
  */
@@ -97,9 +101,17 @@ class ConnectionTest {
 		}
 
 		if ( 202 === $response->status_code ) {
-			wp_send_json_success( array( 'message' => __( 'Connected. The key works and a test event reached your dashboard.', 'hostsherlock-email-guard' ) ) );
+			$this->send_success(
+				__( 'Connected. The key works and a test event reached your dashboard.', 'hostsherlock-email-guard' ),
+				$api_key,
+				$this->read_account_after_event( $base_url, $api_key )
+			);
 		} elseif ( 200 === $response->status_code ) {
-			wp_send_json_success( array( 'message' => __( 'Connected. The key works. Decision events are off, so no test event was sent.', 'hostsherlock-email-guard' ) ) );
+			$this->send_success(
+				__( 'Connected. The key works. Decision events are off, so no test event was sent.', 'hostsherlock-email-guard' ),
+				$api_key,
+				$response
+			);
 		} elseif ( 401 === $response->status_code ) {
 			wp_send_json_error( array( 'message' => __( 'The API rejected this key. Check it in your HostSherlock dashboard.', 'hostsherlock-email-guard' ) ) );
 		} elseif ( 403 === $response->status_code ) {
@@ -120,6 +132,42 @@ class ConnectionTest {
 					),
 				)
 			);
+		}
+	}
+
+	/**
+	 * Answer a passed test, with the account fields when they could be read.
+	 *
+	 * @param string                 $message Text for the admin.
+	 * @param string                 $api_key The tested key.
+	 * @param TransportResponse|null $account Answer of GET /v1/credits.
+	 */
+	private function send_success( $message, $api_key, $account ) {
+		$data = array( 'message' => $message );
+		if ( null !== $account && 200 === $account->status_code ) {
+			$status   = new KeyStatus( $this->settings );
+			$snapshot = $status->record_account( $api_key, $account->body );
+			if ( null !== $snapshot ) {
+				$data['account'] = AccountCard::fields( $snapshot );
+			}
+		}
+
+		wp_send_json_success( $data );
+	}
+
+	/**
+	 * The test already passed when this runs, so a failed read only leaves the
+	 * card as it was.
+	 *
+	 * @param string $base_url API base URL without a trailing slash.
+	 * @param string $api_key  The tested key.
+	 * @return TransportResponse|null Null when the API could not be reached.
+	 */
+	private function read_account_after_event( $base_url, $api_key ) {
+		try {
+			return $this->read_account( $base_url, $api_key );
+		} catch ( TransportException $exception ) {
+			return null;
 		}
 	}
 

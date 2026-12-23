@@ -58,13 +58,21 @@ HostSherlock dashboard" turned on (`send_events`), each decision is reported
 `POST /v1/guard/events`. Never the address. The optional site key from your
 HostSherlock Guard property rides along as `property_key` so the dashboard
 attributes decisions to this site. An API key alone turns on the verify call
-only; the connection test then reads `GET /v1/credits` instead of sending an
-event.
+only, and the connection test then sends no event.
 
 `readme.txt` ("External services") lists every field, and
 `includes/Admin/PrivacyPolicy.php` carries the same facts as suggested privacy
 policy text. A new event field goes into both; `tests/DisclosureTest.php`
 fails until it does.
+
+## Key status in wp-admin
+
+A verify call answered with HTTP 402 degrades like any failed call, and
+`KeyStatus` remembers its error code in a transient. `Admin\KeyNotice` shows
+it on the dashboard and the settings screen until a live check works again or
+a connection test finds credits. The connection test also stores balance and
+plan from `GET /v1/credits` for the card on the settings screen; no page load
+calls the API.
 
 ## Repo layout
 
@@ -72,7 +80,7 @@ fails until it does.
 hostsherlock-email-guard.php          plugin header + autoloader + boot
 includes/Guard/          the ported decision engine (spec 1.7.0)
 includes/Adapters/       one class per form surface
-includes/Admin/          settings screen + ajax connection test
+includes/Admin/          settings screen, ajax connection test, key notice
 data/                    bundled disposable snapshot (json) + its upstream licence
 tests/                   PHPUnit suite incl. vendored conformance vectors
 bin/build-zip.php        builds the WordPress.org zip (not shipped)

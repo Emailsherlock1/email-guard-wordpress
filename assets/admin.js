@@ -1,5 +1,6 @@
 /**
- * Settings screen helper: the connection test button.
+ * Settings screen helper: the connection test button and the account card it
+ * refreshes.
  */
 ( function () {
 	'use strict';
@@ -9,6 +10,17 @@
 		var result = document.getElementById( 'hostsherlock-email-guard-test-result' );
 		if ( ! button || ! result || 'undefined' === typeof window.hostsherlockEmailGuard ) {
 			return;
+		}
+
+		function showAccount( account ) {
+			var card = document.getElementById( 'hostsherlock-email-guard-account' );
+			if ( ! card ) {
+				return;
+			}
+			card.querySelectorAll( '[data-field]' ).forEach( function ( field ) {
+				field.textContent = account[ field.getAttribute( 'data-field' ) ] || '';
+			} );
+			card.hidden = false;
 		}
 
 		button.addEventListener( 'click', function () {
@@ -40,6 +52,9 @@
 					var message = payload && payload.data && payload.data.message ? payload.data.message : config.failed;
 					result.textContent = message;
 					result.style.color = ok ? '#00a32a' : '#d63638';
+					if ( ok && payload.data.account ) {
+						showAccount( payload.data.account );
+					}
 				} )
 				.catch( function () {
 					result.textContent = config.failed;

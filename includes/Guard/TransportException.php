@@ -38,15 +38,20 @@ class TransportException extends \RuntimeException {
 	/** @var int|null HTTP status code for KIND_HTTP failures. */
 	public $status_code;
 
+	/** @var string|null The API's own error code (`error.code` in the body) for KIND_HTTP failures. */
+	public $error_code;
+
 	/**
 	 * @param string          $message     Failure description.
 	 * @param string          $kind        One of the KIND_* constants.
 	 * @param int|null        $status_code HTTP status code, if any.
 	 * @param \Throwable|null $previous    Underlying cause.
+	 * @param string|null     $error_code  The API's own error code, if any.
 	 */
-	public function __construct( $message, $kind = self::KIND_UNKNOWN, $status_code = null, $previous = null ) {
+	public function __construct( $message, $kind = self::KIND_UNKNOWN, $status_code = null, $previous = null, $error_code = null ) {
 		parent::__construct( $message, 0, $previous );
 		$this->kind        = $kind;
 		$this->status_code = $status_code;
+		$this->error_code  = $error_code;
 	}
 }

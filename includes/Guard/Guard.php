@@ -99,9 +99,10 @@ class Guard {
 			}
 		}
 
-		$degraded     = false;
-		$api_called   = false;
-		$api_response = null;
+		$degraded        = false;
+		$api_called      = false;
+		$api_response    = null;
+		$payment_refusal = null;
 		// Signals (spec 6.5): boolean response properties that overlay the
 		// verdict. Only the remote check can set them; a local verdict or a
 		// degraded check leaves every signal false. Keyed by signal name, in
@@ -143,6 +144,9 @@ class Guard {
 					$reasons[] = $granular;
 				}
 				$degraded = true;
+				if ( 402 === $exception->status_code ) {
+					$payment_refusal = null !== $exception->error_code ? $exception->error_code : Result::PAYMENT_REQUIRED;
+				}
 			}
 		}
 
@@ -172,7 +176,8 @@ class Guard {
 			$signal_details[ Signal::RELAY ],
 			$domain,
 			$signals[ Signal::SPAM_TRAP ],
-			$signal_details[ Signal::SPAM_TRAP ]
+			$signal_details[ Signal::SPAM_TRAP ],
+			$payment_refusal
 		);
 	}
 
@@ -217,7 +222,9 @@ class Guard {
 			throw new TransportException(
 				'Verify API answered HTTP ' . $response->status_code,
 				TransportException::KIND_HTTP,
-				$response->status_code
+				$response->status_code,
+				null,
+				self::error_code( $response->body )
 			);
 		}
 		$data = json_decode( $response->body, true );
@@ -230,6 +237,19 @@ class Guard {
 
 		// phpcs:enable WordPress.Security.EscapeOutput.ExceptionNotEscaped
 		return $data;
+	}
+
+	/**
+	 * The code of an API error body, `{"error": {"code": "...", ...}}`.
+	 *
+	 * @param string $body Raw response body.
+	 * @return string|null Null when the body carries none.
+	 */
+	private static function error_code( $body ) {
+		$data = json_decode( $body, true );
+		$code = is_array( $data ) && isset( $data['error']['code'] ) ? $data['error']['code'] : null;
+
+		return is_string( $code ) && '' !== $code ? $code : null;
 	}
 
 	/**

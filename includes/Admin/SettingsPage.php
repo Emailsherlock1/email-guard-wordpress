@@ -8,6 +8,7 @@
 namespace HostSherlock\EmailGuardWp\Admin;
 
 use HostSherlock\EmailGuardWp\DecisionLog;
+use HostSherlock\EmailGuardWp\KeyStatus;
 use HostSherlock\EmailGuardWp\Plugin;
 use HostSherlock\EmailGuardWp\Settings;
 
@@ -192,8 +193,12 @@ class SettingsPage {
 							<button type="button" class="button" id="hostsherlock-email-guard-test-button"><?php esc_html_e( 'Test connection', 'hostsherlock-email-guard' ); ?></button>
 							<span id="hostsherlock-email-guard-test-result" role="status"></span>
 							<p class="description">
-								<?php esc_html_e( 'Asks the HostSherlock API whether the key above works. Sends no email address. While decision events are off it only reads your account status; once they are on and saved, it sends one test event.', 'hostsherlock-email-guard' ); ?>
+								<?php esc_html_e( 'Asks the HostSherlock API whether the key above works. Sends no email address. It reads your credit balance and plan; once decision events are on and saved, it also sends one test event.', 'hostsherlock-email-guard' ); ?>
 							</p>
+							<?php
+							$account_card = new AccountCard( new KeyStatus( $this->plugin->settings() ) );
+							$account_card->render();
+							?>
 						</td>
 					</tr>
 				</table>

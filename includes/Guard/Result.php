@@ -18,6 +18,9 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class Result {
 
+	/** $payment_refusal of a 402 answer whose body names no error code. */
+	const PAYMENT_REQUIRED = 'payment_required';
+
 	/** @var string One of the Verdict constants. */
 	public $verdict;
 
@@ -78,6 +81,15 @@ class Result {
 	public $domain;
 
 	/**
+	 * Why the API refused the check with HTTP 402, as its error code
+	 * (`verify_allowance_exhausted`, `insufficient_credits`), or null when it
+	 * did not. Informational: the decision is that of any degraded check.
+	 *
+	 * @var string|null
+	 */
+	public $payment_refusal;
+
+	/**
 	 * @param string      $verdict        Verdict constant.
 	 * @param string      $action         Action constant.
 	 * @param string[]    $reasons        Ordered reason codes.
@@ -89,8 +101,9 @@ class Result {
 	 * @param string|null $domain         Lowercased domain part.
 	 * @param bool        $spam_trap      Spam-trap signal.
 	 * @param string|null $spam_trap_type How the trap was identified.
+	 * @param string|null $payment_refusal Error code of a 402 answer.
 	 */
-	public function __construct( $verdict, $action, $reasons, $degraded, $api_called, $api_response = null, $relay = false, $relay_provider = null, $domain = null, $spam_trap = false, $spam_trap_type = null ) {
+	public function __construct( $verdict, $action, $reasons, $degraded, $api_called, $api_response = null, $relay = false, $relay_provider = null, $domain = null, $spam_trap = false, $spam_trap_type = null, $payment_refusal = null ) {
 		$this->verdict        = $verdict;
 		$this->action         = $action;
 		$this->reasons        = $reasons;
@@ -102,6 +115,8 @@ class Result {
 		$this->domain         = $domain;
 		$this->spam_trap      = $spam_trap;
 		$this->spam_trap_type = $spam_trap_type;
+
+		$this->payment_refusal = $payment_refusal;
 	}
 
 	/** @return bool */
