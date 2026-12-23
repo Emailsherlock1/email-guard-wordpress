@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * wp_remote_post with a hard time budget. The non-blocking mode is for
+ * Wraps wp_remote_post with a hard time budget. The non-blocking mode is for
  * telemetry: the request is dispatched and the response ignored, so a form
  * submit never waits on the report.
  */
@@ -63,8 +63,11 @@ class WpTransport implements TransportInterface {
 				? TransportException::KIND_TIMEOUT
 				: TransportException::KIND_CONNECTION;
 
-			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- internal exception, caught by the guard's fail-open path, never rendered to a visitor.
-			throw new TransportException( 'Verify API request failed: ' . $message, $kind );
+			// WordPress's own (translated) error text and nothing else: this transport
+			// serves the verify and the events endpoint, and the connection test
+			// shows the text to the admin behind its translated prefix.
+			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- caught by the guard's fail-open path or the connection test, never rendered to a visitor.
+			throw new TransportException( $message, $kind );
 		}
 
 		return new TransportResponse(

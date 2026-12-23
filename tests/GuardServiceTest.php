@@ -229,4 +229,32 @@ final class GuardServiceTest extends TestCase {
 		// No key: neither verify nor telemetry touched the network.
 		$this->assertSame( 0, $transport->calls );
 	}
+
+	public function testSameAddressTwiceInOneRequestCallsTheApiOnceAndReportsOnce(): void {
+		// WooCommerce checkout with account creation checks the address on
+		// the checkout and on the registration hook.
+		$transport = MockTransport::responding_with( array( 'result' => 'valid' ), 202 );
+		$service   = $this->service( array( 'api_key' => 'k' ), $transport );
+
+		$first  = $service->check( 'jane@shop-customer.com', 'woocommerce' );
+		$second = $service->check( ' jane@shop-customer.com ', 'registration' );
+
+		$this->assertSame( 1, $transport->calls );
+		$this->assertSame( $first->result, $second->result );
+		$this->assertCount( 1, ( new DecisionLog( new Settings() ) )->entries() );
+
+		$service->flush_telemetry();
+		$this->assertSame( 2, $transport->calls );
+		$this->assertCount( 1, json_decode( $transport->last_body, true )['events'] );
+	}
+
+	public function testDifferentAddressesAreEachChecked(): void {
+		$transport = MockTransport::responding_with( array( 'result' => 'valid' ), 202 );
+		$service   = $this->service( array( 'api_key' => 'k' ), $transport );
+
+		$service->check( 'jane@shop-customer.com', 'woocommerce' );
+		$service->check( 'john@shop-customer.com', 'woocommerce' );
+
+		$this->assertSame( 2, $transport->calls );
+	}
 }

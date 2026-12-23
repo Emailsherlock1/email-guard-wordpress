@@ -50,6 +50,9 @@ final class ReservedTld {
 		return false;
 	}
 
+	/**
+	 * Static members only, never instantiated.
+	 */
 	private function __construct() {
 	}
 }

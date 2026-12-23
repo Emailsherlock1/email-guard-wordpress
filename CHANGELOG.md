@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+- Release packaging: `.distignore` and `composer build`
+  (`bin/build-zip.php`) produce the WordPress.org zip with only the plugin
+  file, `uninstall.php`, `readme.txt`, `LICENSE`, `includes/`, `assets/` and
+  `data/`; a test asserts that list.
+- `Tested up to: 7.2`.
+- Uninstall removes the options on every site of a network, not only the
+  first 100.
+- `vendor/bin/phpcs` is clean.
+- The connection test shows WordPress's own error text when the API cannot
+  be reached, without the "Verify API request failed" prefix (the test
+  calls the events endpoint).
+- The same address checked twice in one request (WooCommerce checkout with
+  account creation) costs one API call and one logged and reported
+  decision.
+
 ## 0.3.0
 
 Conformant to email-guard-spec 1.7.0 (was 1.4.0); the vendored vectors now

@@ -54,6 +54,9 @@ final class Signal {
 		return array_keys( self::FIELDS );
 	}
 
+	/**
+	 * Static members only, never instantiated.
+	 */
 	private function __construct() {
 	}
 }
