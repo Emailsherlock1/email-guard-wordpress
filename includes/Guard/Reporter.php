@@ -15,7 +15,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Collects one event per guard decision and ships them, batched, to
  * POST /v1/guard/events on shutdown.
  *
- * The contract is the spec's: key-gated (no key, no telemetry), fail-silent
+ * The contract is the spec's: key-gated (no key, no telemetry; the plugin
+ * passes a key only after the site owner opted in), fail-silent
  * (a reporting failure never surfaces), domain only (never the address).
  * The optional property key (site key from the HostSherlock dashboard)
  * rides along as `property_key` so events attribute to the right property.

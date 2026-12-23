@@ -159,7 +159,7 @@ class SettingsPage {
 								name="<?php echo esc_attr( Settings::OPTION ); ?>[api_key]"
 								value="<?php echo esc_attr( $settings['api_key'] ); ?>">
 							<p class="description">
-								<?php esc_html_e( 'Optional. Without a key the guard runs local checks only. Get a key in your HostSherlock dashboard under API keys; it needs the verify and guard:events scopes.', 'hostsherlock-email-guard' ); ?>
+								<?php esc_html_e( 'Optional. Without a key the guard runs local checks only. With a key, each address that passes the local checks is sent to the HostSherlock API to be verified. Create a Guard key on the Email Guard setup page of your HostSherlock dashboard: its checks store no address in plain text. An ordinary API key keeps the address in your lookup history.', 'hostsherlock-email-guard' ); ?>
 							</p>
 						</td>
 					</tr>
@@ -170,7 +170,19 @@ class SettingsPage {
 								name="<?php echo esc_attr( Settings::OPTION ); ?>[site_key]"
 								value="<?php echo esc_attr( $settings['site_key'] ); ?>">
 							<p class="description">
-								<?php esc_html_e( 'Optional. Create a Guard property for this site in your HostSherlock dashboard and paste its site key here, so the dashboard attributes decisions to this site.', 'hostsherlock-email-guard' ); ?>
+								<?php esc_html_e( 'Optional. Create a Guard property for this site in your HostSherlock dashboard and paste its site key here, so the dashboard attributes decisions to this site. Only sent with decision events.', 'hostsherlock-email-guard' ); ?>
+							</p>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Decision events', 'hostsherlock-email-guard' ); ?></th>
+						<td>
+							<label>
+								<input type="checkbox" value="1" name="<?php echo esc_attr( Settings::OPTION ); ?>[send_events]" <?php checked( ! empty( $settings['send_events'] ) ); ?>>
+								<?php esc_html_e( 'Send decision events to my HostSherlock dashboard', 'hostsherlock-email-guard' ); ?>
+							</label>
+							<p class="description">
+								<?php esc_html_e( 'Off by default, and needs an API key. Each event carries the domain of the checked address, the verdict, the action and its reasons, whether the check was degraded and where it ran, the plugin and spec version, and your site key if you set one. Never the address. Live verification works without it.', 'hostsherlock-email-guard' ); ?>
 							</p>
 						</td>
 					</tr>
@@ -180,7 +192,7 @@ class SettingsPage {
 							<button type="button" class="button" id="hostsherlock-email-guard-test-button"><?php esc_html_e( 'Test connection', 'hostsherlock-email-guard' ); ?></button>
 							<span id="hostsherlock-email-guard-test-result" role="status"></span>
 							<p class="description">
-								<?php esc_html_e( 'Sends one test event (no email address, no page data) to the HostSherlock API with the key above.', 'hostsherlock-email-guard' ); ?>
+								<?php esc_html_e( 'Asks the HostSherlock API whether the key above works. Sends no email address. While decision events are off it only reads your account status; once they are on and saved, it sends one test event.', 'hostsherlock-email-guard' ); ?>
 							</p>
 						</td>
 					</tr>

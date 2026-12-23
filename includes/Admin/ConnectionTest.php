@@ -9,6 +9,7 @@ namespace HostSherlock\EmailGuardWp\Admin;
 
 use HostSherlock\EmailGuardWp\Guard\Guard;
 use HostSherlock\EmailGuardWp\Guard\TransportException;
+use HostSherlock\EmailGuardWp\Guard\TransportResponse;
 use HostSherlock\EmailGuardWp\Settings;
 use HostSherlock\EmailGuardWp\WpTransport;
 
@@ -17,14 +18,22 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Sends one telemetry event to POST /v1/guard/events with the key the admin
- * typed (falling back to the saved one). The endpoint is free and exercises
- * exactly the path the plugin uses in production, including the site key.
- * The event carries no address, only the reason tag "connection_test".
+ * Tests the key the admin typed (falling back to the saved one). Both ways
+ * are free and send no address:
+ *
+ * - Decision events off (the default): GET /v1/credits, which only reads the
+ *   account status. Nothing goes to /v1/guard/events without the opt-in.
+ * - Decision events on: one event to POST /v1/guard/events, the path the
+ *   plugin uses in production, including the site key. It carries no domain,
+ *   only the reason tag "connection_test".
+ *
+ * The saved setting decides, so a box ticked but not saved sends no event.
  */
 class ConnectionTest {
 
 	const ACTION = 'hostsherlock_email_guard_test';
+
+	const TIMEOUT_MS = 5000;
 
 	/** @var Settings */
 	private $settings;
@@ -67,35 +76,12 @@ class ConnectionTest {
 			);
 		}
 
-		$event = array(
-			'domain'       => null,
-			'verdict'      => 'unknown',
-			'action'       => 'allow',
-			'reasons'      => array( 'connection_test' ),
-			'degraded'     => false,
-			'source'       => 'local',
-			'integration'  => 'wordpress-plugin',
-			'lib_version'  => Guard::VERSION,
-			'spec_version' => Guard::SPEC_VERSION,
-		);
-		if ( '' !== $site_key ) {
-			$event['property_key'] = $site_key;
-		}
-
-		$base_url  = (string) apply_filters( 'hostsherlock_email_guard_base_url', Guard::DEFAULT_BASE_URL );
-		$transport = new WpTransport();
+		$base_url = rtrim( (string) apply_filters( 'hostsherlock_email_guard_base_url', Guard::DEFAULT_BASE_URL ), '/' );
 
 		try {
-			$response = $transport->post(
-				rtrim( $base_url, '/' ) . '/v1/guard/events',
-				array(
-					'X-API-Key'    => $api_key,
-					'Content-Type' => 'application/json',
-					'Accept'       => 'application/json',
-				),
-				(string) wp_json_encode( array( 'events' => array( $event ) ) ),
-				5000
-			);
+			$response = $this->settings->send_events()
+				? $this->send_test_event( $base_url, $api_key, $site_key )
+				: $this->read_account( $base_url, $api_key );
 		} catch ( TransportException $exception ) {
 			wp_send_json_error(
 				array(
@@ -112,10 +98,18 @@ class ConnectionTest {
 
 		if ( 202 === $response->status_code ) {
 			wp_send_json_success( array( 'message' => __( 'Connected. The key works and a test event reached your dashboard.', 'hostsherlock-email-guard' ) ) );
+		} elseif ( 200 === $response->status_code ) {
+			wp_send_json_success( array( 'message' => __( 'Connected. The key works. Decision events are off, so no test event was sent.', 'hostsherlock-email-guard' ) ) );
 		} elseif ( 401 === $response->status_code ) {
 			wp_send_json_error( array( 'message' => __( 'The API rejected this key. Check it in your HostSherlock dashboard.', 'hostsherlock-email-guard' ) ) );
 		} elseif ( 403 === $response->status_code ) {
-			wp_send_json_error( array( 'message' => __( 'The key is valid but is not granted the guard:events scope.', 'hostsherlock-email-guard' ) ) );
+			wp_send_json_error(
+				array(
+					'message' => $this->settings->send_events()
+						? __( 'The key is valid but is not granted the guard:events scope.', 'hostsherlock-email-guard' )
+						: __( 'The key is valid, but the test was refused. Either the key lacks the account:read scope, which every Guard key has, or the email address of your HostSherlock account is not confirmed yet.', 'hostsherlock-email-guard' ),
+				)
+			);
 		} else {
 			wp_send_json_error(
 				array(
@@ -127,5 +121,61 @@ class ConnectionTest {
 				)
 			);
 		}
+	}
+
+	/**
+	 * @param string $base_url API base URL without a trailing slash.
+	 * @param string $api_key  The key to test.
+	 * @return TransportResponse
+	 * @throws TransportException On connection failure or timeout.
+	 */
+	private function read_account( $base_url, $api_key ) {
+		$transport = new WpTransport();
+
+		return $transport->get(
+			$base_url . '/v1/credits',
+			array(
+				'X-API-Key' => $api_key,
+				'Accept'    => 'application/json',
+			),
+			self::TIMEOUT_MS
+		);
+	}
+
+	/**
+	 * @param string $base_url API base URL without a trailing slash.
+	 * @param string $api_key  The key to test.
+	 * @param string $site_key Site key of the Guard property, '' when not set.
+	 * @return TransportResponse
+	 * @throws TransportException On connection failure or timeout.
+	 */
+	private function send_test_event( $base_url, $api_key, $site_key ) {
+		$event = array(
+			'domain'       => null,
+			'verdict'      => 'unknown',
+			'action'       => 'allow',
+			'reasons'      => array( 'connection_test' ),
+			'degraded'     => false,
+			'source'       => 'local',
+			'integration'  => 'wordpress-plugin',
+			'lib_version'  => Guard::VERSION,
+			'spec_version' => Guard::SPEC_VERSION,
+		);
+		if ( '' !== $site_key ) {
+			$event['property_key'] = $site_key;
+		}
+
+		$transport = new WpTransport();
+
+		return $transport->post(
+			$base_url . '/v1/guard/events',
+			array(
+				'X-API-Key'    => $api_key,
+				'Content-Type' => 'application/json',
+				'Accept'       => 'application/json',
+			),
+			(string) wp_json_encode( array( 'events' => array( $event ) ) ),
+			self::TIMEOUT_MS
+		);
 	}
 }

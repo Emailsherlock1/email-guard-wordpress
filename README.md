@@ -50,13 +50,21 @@ up (spec 1.7.0), local checks keep working and the rest passes. Either way
 outage or an empty quota into a blocked form. `fail_open` is a checkbox in the
 policy section.
 
-## Telemetry
+## Decision events (opt-in)
 
-With an API key, each decision is reported (batched, on `shutdown`,
-non-blocking, fail-silent) to `POST /v1/guard/events`: domain, verdict,
-action, reasons. Never the address. The optional site key from your
+Off by default. With an API key set and "Send decision events to my
+HostSherlock dashboard" turned on (`send_events`), each decision is reported
+(batched, on `shutdown`, non-blocking, fail-silent) to
+`POST /v1/guard/events`. Never the address. The optional site key from your
 HostSherlock Guard property rides along as `property_key` so the dashboard
-attributes decisions to this site. No key, no telemetry.
+attributes decisions to this site. An API key alone turns on the verify call
+only; the connection test then reads `GET /v1/credits` instead of sending an
+event.
+
+`readme.txt` ("External services") lists every field, and
+`includes/Admin/PrivacyPolicy.php` carries the same facts as suggested privacy
+policy text. A new event field goes into both; `tests/DisclosureTest.php`
+fails until it does.
 
 ## Repo layout
 

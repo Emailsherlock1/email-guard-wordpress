@@ -27,7 +27,7 @@ The bundled list is built from [disposable/disposable-email-domains](https://git
 * live MX and mailbox verification through the HostSherlock Verify API
 * the current disposable list instead of the bundled snapshot
 * detection of role addresses, catch-all domains, and relay or forwarding services (Apple Hide My Email, SimpleLogin)
-* a dashboard showing what the guard blocked on your site
+* a dashboard showing what the guard blocked on your site, if you turn on decision events
 
 **Protected forms**
 
@@ -52,14 +52,45 @@ If the API is unreachable, or answers that your account's monthly Email Guard qu
 
 **Privacy**
 
-The plugin never stores or transmits a full email address for analytics. The optional decision log and the optional telemetry events carry the domain only (like `mailinator.com`), never the part before the @.
+Without an API key the plugin sends nothing. With a key it sends the typed address to be verified, and nothing else unless you turn on decision events. The local decision log and the decision events carry the domain only (like `mailinator.com`), never the part before the @.
+
+The plugin adds a suggested text for your privacy policy under Settings > Privacy > Policy Guide.
 
 == External services ==
 
-With an API key configured, the plugin talks to the HostSherlock API in two ways. The API answers at `api.hostsherlock.com`. Versions before 0.2.0 call `api.emailsherlock.com`, the host name the API had before the product was renamed to HostSherlock; both names belong to the same operator, and the old one keeps working until a date we announce separately.
+This plugin can use the HostSherlock API at `api.hostsherlock.com`. It is only called once you enter an API key. Without a key, no request leaves your server.
 
-1. **Verification.** On form submit, the typed email address is sent to `POST /v1/verify/single` to check whether the mailbox can receive mail. This is the one case where the full address leaves your server; it is required for verification to work. Without an API key, no address is ever sent anywhere.
-2. **Decision telemetry.** After the response is sent to the visitor, the plugin reports the decision (domain, verdict, action, reasons) to `POST /v1/guard/events` so you can see blocked domains in your dashboard. The full address is never included. The connection test on the settings screen sends one such event with no domain.
+Every request carries your API key, the name and version of this plugin in the user agent, and, like any web request, the IP address of your server. It does not carry your site URL.
+
+**1. Verification: `POST /v1/verify/single`, on as soon as a key is set**
+
+* When: on form submit, for each address that passes the local checks.
+* What is sent: the email address the visitor typed.
+* Why: to check whether the mailbox can receive mail. HostSherlock looks up the DNS records of the domain and can ask its mail server whether the mailbox exists.
+* What is stored with a Guard key: no address in plain text. The check writes nothing to your lookup history. Anything it adds to the HostSherlock result cache is a hash of the address with the technical result, the log of mailbox checks holds the domain and a hash of the part before the @, and the check counts against your monthly Guard quota.
+* What is stored with an ordinary API key: the address in plain text, in your HostSherlock lookup history and in the result cache. Use a Guard key for this plugin.
+
+**2. Decision events: `POST /v1/guard/events`, off by default**
+
+* When: only after you turn on "Send decision events to my HostSherlock dashboard" under Settings > Email Guard. Sent after the response has gone to the visitor.
+* Why: so your HostSherlock dashboard shows what the guard blocked.
+* What is sent, one event per checked address:
+  * `domain`: the domain of the address, never the address itself
+  * `verdict`: the result, for example `disposable`
+  * `action`: what the guard did, `allow`, `deny` or `review`
+  * `reasons`: the reason codes behind the verdict
+  * `degraded`: `true` when the API could not check the address (an outage, or a used-up quota)
+  * `source`: `local` or `remote`, where the check ran
+  * `integration`: always `wordpress-plugin`
+  * `lib_version`: the plugin version
+  * `spec_version`: the version of the Email Guard rules it follows
+  * `property_key`: your site key, only if you entered one
+* What is stored: these fields and the time, in your HostSherlock account.
+
+**3. Connection test: only when you press "Test connection"**
+
+* While decision events are off, it reads your account status from `GET /v1/credits`. Nothing but the key is sent.
+* While they are on, it sends one decision event without a domain, with the reason `connection_test`.
 
 This service is provided by HostSherlock: [terms of service](https://www.hostsherlock.com/terms), [privacy policy](https://www.hostsherlock.com/privacy).
 
@@ -67,14 +98,14 @@ This service is provided by HostSherlock: [terms of service](https://www.hostshe
 
 1. Install and activate the plugin.
 2. Done for local checks: comments and registration are protected right away.
-3. Optional: get an API key at [hostsherlock.com](https://www.hostsherlock.com/api) and enter it under Settings > Email Guard, then press "Test connection".
-4. Optional: create a Guard property for this site in your HostSherlock dashboard and paste its site key, so decisions attribute to this site.
+3. Optional: create a Guard key on the Email Guard setup page of your [HostSherlock](https://www.hostsherlock.com) dashboard and enter it under Settings > Email Guard, then press "Test connection".
+4. Optional: turn on "Send decision events to my HostSherlock dashboard" to see there what the guard blocked. With more than one site, create a Guard property for each and paste its site key, so decisions attribute to the right one.
 
 == Frequently Asked Questions ==
 
 = Does it work without a HostSherlock account? =
 
-Yes. Syntax, reserved domains, and the bundled disposable list run locally and block the bulk of junk signups. An API key adds live verification and the dashboard.
+Yes. Syntax, reserved domains, and the bundled disposable list run locally and block the bulk of junk signups. An API key adds live verification and, if you turn on decision events, the dashboard.
 
 = Will an API outage block my visitors? =
 
@@ -82,7 +113,7 @@ No. A failed API call degrades the check to the local rules, and by default the 
 
 = What data leaves my site? =
 
-Without a key: nothing. With a key: the typed address goes to the verify endpoint (that is the product), and domain-only decision events go to the telemetry endpoint. See the External services section.
+Without a key: nothing. With a key: the typed address goes to the HostSherlock API to be verified. Domain-only decision events go there too, but only if you turn them on. The External services section lists every field.
 
 = Can I add my own form plugin? =
 
@@ -95,14 +126,4 @@ Check the decision log under Settings > Email Guard. Each decision lists its rea
 == Changelog ==
 
 = 0.3.0 =
-* New policy row for spam traps: addresses whose mail server is a known or suspected spam trap. Flagged by default.
-* When your monthly Email Guard quota is used up, the API says so and the plugin treats it like an outage: by default the submission passes on the local checks. Before, a policy that blocks unverifiable addresses rejected every submission until the next month.
-
-= 0.2.0 =
-* The plugin calls the API at `api.hostsherlock.com`. Earlier versions call `api.emailsherlock.com`, which keeps working until a date we announce separately, so update before then. A `hostsherlock_email_guard_base_url` filter you set still wins.
-
-= 0.1.1 =
-* Fix: an address with a line break before the @ or before a dot in the domain (`jane\n@example.com`) now fails the syntax check. Before, it passed, and the line break could reach your logs or mail headers.
-
-= 0.1.0 =
-* First release. Local checks (syntax profile, reserved TLDs, disposable snapshot), Verify API escalation with degrade-to-local, per-verdict block/flag/allow policy, adapters for comments, registration, WooCommerce, Contact Form 7, WPForms, Gravity Forms, Elementor Pro forms, Fluent Forms, Ninja Forms, Formidable Forms, domain-only decision log and telemetry.
+* First version in the WordPress.org plugin directory.
