@@ -7,7 +7,7 @@ blocks junk email addresses at form submit, before they reach your database.
 every disposable address. This plugin ports
 [email-guard-core-php](https://github.com/Emailsherlock1/email-guard-core-php)
 to the WordPress runtime (PHP 7.4+, WP HTTP API, no composer at runtime):
-syntax profile, reserved TLDs, 70k+ disposable domains, all checked locally
+syntax profile, reserved TLDs, 119k+ disposable domains, all checked locally
 with zero latency. A [HostSherlock API key](https://www.hostsherlock.com/api/docs)
 adds live MX, SMTP probe, a fresh disposable list, relay and spam-trap
 detection, and the guard dashboard.
