@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- WooCommerce: the Checkout block (the default checkout since WooCommerce
+  8.3) is protected. It posts to the Store API, which never fired the classic
+  `woocommerce_after_checkout_validation` hook, so a blocked address went
+  through. The adapter now also hooks
+  `woocommerce_store_api_checkout_update_order_from_request` and rejects with
+  the configured message; same policy, decision log and telemetry.
 - Release packaging: `.distignore` and `composer build`
   (`bin/build-zip.php`) produce the WordPress.org zip with only the plugin
   file, `uninstall.php`, `readme.txt`, `LICENSE`, `includes/`, `assets/` and

@@ -31,7 +31,7 @@ Blocks disposable and undeliverable emails in comments, signup, WooCommerce, Con
 
 * WordPress comments
 * WordPress user registration
-* WooCommerce checkout and account registration
+* WooCommerce checkout, both the Checkout block and the classic checkout, and account registration
 * Contact Form 7 email fields
 * WPForms email fields
 * Gravity Forms email fields
