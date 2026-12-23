@@ -83,6 +83,7 @@ includes/Adapters/       one class per form surface
 includes/Admin/          settings screen, ajax connection test, key notice
 data/                    bundled disposable snapshot (json) + its upstream licence
 tests/                   PHPUnit suite incl. vendored conformance vectors
+.wordpress-org/          icon, banner and screenshots for the SVN assets/ folder (not shipped)
 bin/build-zip.php        builds the WordPress.org zip (not shipped)
 ```
 

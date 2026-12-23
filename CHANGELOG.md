@@ -1,7 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
+- `readme.txt` has a Screenshots section; the images live in
+  `.wordpress-org/` and go to the SVN `assets/` folder, not into the zip.
 - A key the API refuses for lack of credits is visible: an HTTP 402 on the
   verify call (`verify_allowance_exhausted`, `insufficient_credits`) puts a
   notice on the dashboard and the settings screen, with the reason and a link

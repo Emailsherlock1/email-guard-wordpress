@@ -3,6 +3,7 @@
 # includes/, assets/ and data/; tests/PackagingTest.php holds that list.
 /.git
 /.github
+/.wordpress-org
 /.gitignore
 /.gitattributes
 /.distignore
