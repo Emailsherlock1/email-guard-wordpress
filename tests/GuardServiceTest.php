@@ -34,14 +34,14 @@ final class GuardServiceTest extends TestCase {
 		$settings = new Settings();
 		$config   = $settings->guard_config();
 		$guard    = new Guard( $config, $transport, $this->snapshot() );
-		$reporter = new Reporter( $settings->api_key(), $settings->site_key(), $config['base_url'], $config['timeout_ms'], $transport );
+		$reporter = new Reporter( $settings->events_api_key(), $settings->site_key(), $config['base_url'], $config['timeout_ms'], $transport );
 
 		return new GuardService( $settings, new DecisionLog( $settings ), $guard, $reporter );
 	}
 
 	public function testDisposableIsDeniedWithMessageAndLoggedAndReported(): void {
 		$transport = MockTransport::responding_with( array(), 202 );
-		$service   = $this->service( array( 'api_key' => 'k' ), $transport );
+		$service   = $this->service( array( 'api_key' => 'k', 'send_events' => true ), $transport );
 
 		$decision = $service->check( 'someone@mailinator.com', 'comments' );
 
@@ -234,7 +234,7 @@ final class GuardServiceTest extends TestCase {
 		// WooCommerce checkout with account creation checks the address on
 		// the checkout and on the registration hook.
 		$transport = MockTransport::responding_with( array( 'result' => 'valid' ), 202 );
-		$service   = $this->service( array( 'api_key' => 'k' ), $transport );
+		$service   = $this->service( array( 'api_key' => 'k', 'send_events' => true ), $transport );
 
 		$first  = $service->check( 'jane@shop-customer.com', 'woocommerce' );
 		$second = $service->check( ' jane@shop-customer.com ', 'registration' );
@@ -256,5 +256,38 @@ final class GuardServiceTest extends TestCase {
 		$service->check( 'john@shop-customer.com', 'woocommerce' );
 
 		$this->assertSame( 2, $transport->calls );
+	}
+
+	/**
+	 * The two tests below build the service the way the plugin does, without
+	 * an injected guard or reporter, and read what reached the HTTP API.
+	 */
+	public function testKeyAloneSendsTheVerifyCallAndNoDecisionEvent(): void {
+		update_option( Settings::OPTION, array( 'api_key' => 'k', 'site_key' => 'site-1' ) );
+		$GLOBALS['wp_stub_http_response'] = array( 'code' => 200, 'body' => '{"result":"valid"}' );
+
+		$service = new GuardService( new Settings() );
+		$service->check( 'jane@realcompany.com', 'comments' );
+		$service->check( 'x@mailinator.com', 'comments' );
+		$service->flush_telemetry();
+
+		$this->assertSame( array( 'https://api.hostsherlock.com/v1/verify/single' ), array_column( $GLOBALS['wp_stub_http_requests'], 'url' ) );
+	}
+
+	public function testOptInSendsDecisionEvents(): void {
+		update_option( Settings::OPTION, array( 'api_key' => 'k', 'send_events' => true ) );
+		$GLOBALS['wp_stub_http_response'] = array( 'code' => 200, 'body' => '{"result":"valid"}' );
+
+		$service = new GuardService( new Settings() );
+		$service->check( 'jane@realcompany.com', 'comments' );
+		$service->flush_telemetry();
+
+		$this->assertSame(
+			array( 'https://api.hostsherlock.com/v1/verify/single', 'https://api.hostsherlock.com/v1/guard/events' ),
+			array_column( $GLOBALS['wp_stub_http_requests'], 'url' )
+		);
+		$body = $GLOBALS['wp_stub_http_requests'][1]['args']['body'];
+		$this->assertStringContainsString( 'realcompany.com', $body );
+		$this->assertStringNotContainsString( 'jane', $body );
 	}
 }

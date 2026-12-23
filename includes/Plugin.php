@@ -150,6 +150,9 @@ class Plugin {
 		add_action( 'shutdown', array( $this->service, 'flush_telemetry' ), 20 );
 
 		if ( is_admin() ) {
+			$privacy = new Admin\PrivacyPolicy();
+			$privacy->register();
+
 			$page = new Admin\SettingsPage( $this );
 			$page->register();
 

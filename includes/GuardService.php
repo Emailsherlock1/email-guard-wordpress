@@ -16,7 +16,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 /**
  * One entry point for every adapter: check() runs the guard, writes the
- * local decision log, queues the telemetry event, and maps the spec action
+ * local decision log, queues the telemetry event (sent only when the site
+ * owner turned decision events on), and maps the spec action
  * (allow / deny / review) onto what a WordPress form can do (pass / reject
  * with message / pass but flag).
  */
@@ -143,7 +144,7 @@ class GuardService {
 		if ( null === $this->reporter ) {
 			$config         = $this->settings->guard_config();
 			$this->reporter = new Reporter(
-				$this->settings->api_key(),
+				$this->settings->events_api_key(),
 				$this->settings->site_key(),
 				$config['base_url'],
 				$config['timeout_ms']

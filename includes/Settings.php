@@ -45,6 +45,7 @@ class Settings {
 		return array(
 			'api_key'         => '',
 			'site_key'        => '',
+			'send_events'     => false,
 			'fail_open'       => true,
 			'verdict_actions' => array(
 				'invalid'    => self::ACTION_BLOCK,
@@ -126,6 +127,26 @@ class Settings {
 	}
 
 	/**
+	 * Whether the site owner opted in to decision events. Off by default, and
+	 * off for settings stored before the option existed.
+	 *
+	 * @return bool
+	 */
+	public function send_events() {
+		return (bool) $this->get( 'send_events' );
+	}
+
+	/**
+	 * The key decision events are sent with. An API key alone turns on the
+	 * verify call only.
+	 *
+	 * @return string|null Null when there is no key or the owner has not opted in.
+	 */
+	public function events_api_key() {
+		return $this->send_events() ? $this->api_key() : null;
+	}
+
+	/**
 	 * Tokens whose configured action is "block" (spec block_on).
 	 *
 	 * @return string[]
@@ -202,6 +223,7 @@ class Settings {
 		$clean['site_key'] = self::text_field( $raw, 'site_key' );
 
 		// Checkboxes: absent means unchecked.
+		$clean['send_events'] = ! empty( $raw['send_events'] );
 		$clean['fail_open']   = ! empty( $raw['fail_open'] );
 		$clean['log_enabled'] = ! empty( $raw['log_enabled'] );
 

@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Decision events are opt-in: the new setting `send_events` ("Send decision
+  events to my HostSherlock dashboard") is off by default, also for sites that
+  already have a key, and nothing goes to `POST /v1/guard/events` while it is
+  off. The verify call stays on with the key.
+- The connection test reads `GET /v1/credits` while decision events are off;
+  it used to send a test event either way.
+- The user agent no longer carries the site URL.
+- `readme.txt` lists every endpoint, every field sent and what a verify call
+  stores; the plugin registers the same as suggested privacy policy text.
+- `readme.txt` changelog starts at the first WordPress.org version. This file
+  keeps the full history.
 - Release packaging: `.distignore` and `composer build`
   (`bin/build-zip.php`) produce the WordPress.org zip with only the plugin
   file, `uninstall.php`, `readme.txt`, `LICENSE`, `includes/`, `assets/` and

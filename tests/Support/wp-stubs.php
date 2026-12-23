@@ -11,12 +11,40 @@
 $GLOBALS['wp_stub_options'] = array();
 $GLOBALS['wp_stub_filters'] = array();
 
+/** Every request made through the WordPress HTTP API: method, url, args. */
+$GLOBALS['wp_stub_http_requests'] = array();
+/** What the next requests answer: a WP_Error or array( 'code' => int, 'body' => string ). */
+$GLOBALS['wp_stub_http_response'] = array( 'code' => 200, 'body' => '{}' );
+
 /**
  * Reset all stub state between tests.
  */
 function wp_stubs_reset() {
 	$GLOBALS['wp_stub_options'] = array();
 	$GLOBALS['wp_stub_filters'] = array();
+
+	$GLOBALS['wp_stub_http_requests'] = array();
+	$GLOBALS['wp_stub_http_response'] = array( 'code' => 200, 'body' => '{}' );
+}
+
+function wp_remote_post( $url, $args = array() ) {
+	$GLOBALS['wp_stub_http_requests'][] = array( 'method' => 'POST', 'url' => $url, 'args' => $args );
+
+	return $GLOBALS['wp_stub_http_response'];
+}
+
+function wp_remote_get( $url, $args = array() ) {
+	$GLOBALS['wp_stub_http_requests'][] = array( 'method' => 'GET', 'url' => $url, 'args' => $args );
+
+	return $GLOBALS['wp_stub_http_response'];
+}
+
+function wp_remote_retrieve_response_code( $response ) {
+	return $response['code'];
+}
+
+function wp_remote_retrieve_body( $response ) {
+	return $response['body'];
 }
 
 function add_filter( $tag, $callback, $priority = 10, $accepted_args = 1 ) {

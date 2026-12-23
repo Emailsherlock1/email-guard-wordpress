@@ -138,4 +138,20 @@ final class SettingsTest extends TestCase {
 		update_option( Settings::OPTION, array( 'blocked_message' => 'Custom message.' ) );
 		$this->assertSame( 'Custom message.', ( new Settings() )->blocked_message() );
 	}
+
+	public function testDecisionEventsAreOffUntilTheOwnerOptsIn(): void {
+		// Settings saved before the option existed: a key, no send_events.
+		update_option( Settings::OPTION, array( 'api_key' => 'k' ) );
+		$settings = new Settings();
+		$this->assertFalse( $settings->send_events() );
+		$this->assertNull( $settings->events_api_key() );
+		$this->assertSame( 'k', $settings->api_key() );
+
+		$this->assertFalse( $settings->sanitize( array( 'api_key' => 'k' ) )['send_events'] );
+		$clean = $settings->sanitize( array( 'api_key' => 'k', 'send_events' => '1' ) );
+		$this->assertTrue( $clean['send_events'] );
+
+		update_option( Settings::OPTION, $clean );
+		$this->assertSame( 'k', ( new Settings() )->events_api_key() );
+	}
 }
