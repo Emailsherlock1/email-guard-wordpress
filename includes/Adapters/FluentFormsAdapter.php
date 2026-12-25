@@ -58,7 +58,7 @@ class FluentFormsAdapter implements AdapterInterface {
 	 * @param array        $field     The field; 'name' keys the submitted value.
 	 * @param array        $form_data Submitted values keyed by input name.
 	 * @param array        $fields    All form fields (unused).
-	 * @param object       $form      The form (unused).
+	 * @param object       $form      The form; carries the form id.
 	 * @param array        $errors    Errors collected so far, keyed by input name.
 	 * @return string|array
 	 */
@@ -79,7 +79,7 @@ class FluentFormsAdapter implements AdapterInterface {
 			return $error;
 		}
 
-		$decision = $this->service->check( $email, $this->id() );
+		$decision = $this->service->check( $email, $this->id(), isset( $form->id ) ? $form->id : null );
 
 		if ( $decision->is_denied() ) {
 			return array( $decision->message() );

@@ -42,7 +42,7 @@ final class ContactForm7AdapterTest extends TestCase {
 	}
 
 	protected function tearDown(): void {
-		unset( $_POST['your-email'] );
+		unset( $_POST['your-email'], $GLOBALS['wp_stub_cf7_form'] );
 	}
 
 	/**
@@ -158,5 +158,24 @@ final class ContactForm7AdapterTest extends TestCase {
 
 		$this->assertSame( $result, $returned );
 		$this->assertSame( array(), $service->checks );
+	}
+
+	public function test_current_form_id_goes_to_the_service() {
+		$service = FakeGuardService::allowing();
+		$adapter = new ContactForm7Adapter();
+		$adapter->register( $service );
+
+		$_POST['your-email'] = 'fine@example.com';
+
+		apply_filters( 'wpcf7_validate_email', new FakeCf7Validation(), $this->tag() );
+
+		$GLOBALS['wp_stub_cf7_form'] = new class() {
+			public function id() {
+				return 77;
+			}
+		};
+		apply_filters( 'wpcf7_validate_email', new FakeCf7Validation(), $this->tag() );
+
+		$this->assertSame( array( null, 77 ), array_column( $service->checks, 'host_form_id' ) );
 	}
 }

@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- New action `hostsherlock_email_guard_decision`: fires once per checked
+  address with the decision (`action`, `verdict`, `reasons`, `degraded`,
+  `domain`) and the context (`adapter`, `form_id`), for allow, review and
+  deny. The address is not passed. An exception from a listener does not
+  change the form outcome.
+- `GuardService::check()` takes the form plugin's own form id as an optional
+  third argument.
+
 ## 0.4.0
 
 - `readme.txt` has a Screenshots section; the images live in

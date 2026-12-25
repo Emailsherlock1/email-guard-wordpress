@@ -82,8 +82,9 @@ namespace HostSherlock\EmailGuardWp\Tests\Adapters {
 			$this->assertSame(
 				array(
 					array(
-						'email'   => 'bad@example.com',
-						'form_id' => 'wpforms',
+						'email'        => 'bad@example.com',
+						'form_id'      => 'wpforms',
+						'host_form_id' => 42,
 					),
 				),
 				$service->checks
@@ -194,12 +195,14 @@ namespace HostSherlock\EmailGuardWp\Tests\Adapters {
 			$this->assertSame(
 				array(
 					array(
-						'email'   => 'first@example.com',
-						'form_id' => 'wpforms',
+						'email'        => 'first@example.com',
+						'form_id'      => 'wpforms',
+						'host_form_id' => 7,
 					),
 					array(
-						'email'   => 'second@example.com',
-						'form_id' => 'wpforms',
+						'email'        => 'second@example.com',
+						'form_id'      => 'wpforms',
+						'host_form_id' => 7,
 					),
 				),
 				$service->checks

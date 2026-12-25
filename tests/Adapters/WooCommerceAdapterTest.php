@@ -66,8 +66,9 @@ final class WooCommerceAdapterTest extends TestCase {
 		$this->assertSame(
 			array(
 				array(
-					'email'   => 'x@mailinator.com',
-					'form_id' => 'woocommerce',
+					'email'        => 'x@mailinator.com',
+					'form_id'      => 'woocommerce',
+					'host_form_id' => null,
 				),
 			),
 			$service->checks
