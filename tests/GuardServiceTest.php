@@ -248,6 +248,101 @@ final class GuardServiceTest extends TestCase {
 		$this->assertCount( 1, json_decode( $transport->last_body, true )['events'] );
 	}
 
+	public function testBlocklistedDomainIsDeniedWithTheDefaultSettings(): void {
+		$transport = MockTransport::responding_with(
+			array(
+				'result' => 'unknown',
+				'reason' => null,
+				'domain' => array(
+					'name'          => 'phishy-corp.com',
+					'blocked'       => true,
+					'blocked_label' => 'confirmed phishing',
+				),
+			)
+		);
+		$service   = $this->service( array( 'api_key' => 'k' ), $transport );
+
+		$decision = $service->check( 'jane@phishy-corp.com', 'registration' );
+
+		$this->assertTrue( $decision->is_denied() );
+		$this->assertSame( array( 'blocked_domain' ), $decision->result->reasons );
+		$this->assertTrue( $decision->result->blocked_domain );
+		$this->assertSame( 'confirmed phishing', $decision->result->blocked_domain_label );
+	}
+
+	public function testParkedDomainIsFlaggedWithTheDefaultSettings(): void {
+		$transport = MockTransport::responding_with(
+			array(
+				'result' => 'catch_all',
+				'parked' => true,
+			)
+		);
+		$service   = $this->service( array( 'api_key' => 'k' ), $transport );
+
+		$decision = $service->check( 'jane@parked-corp.com', 'comments' );
+
+		$this->assertTrue( $decision->is_flagged() );
+		$this->assertTrue( $decision->result->parked );
+	}
+
+	public function testFreeEmailActsPerFormEvenForOneAddressInOneRequest(): void {
+		$transport = MockTransport::responding_with(
+			array(
+				'result'     => 'valid',
+				'free_email' => true,
+			)
+		);
+		$service   = $this->service(
+			array(
+				'api_key'            => 'k',
+				'free_email_actions' => array( 'contact_form_7' => 'block' ),
+			),
+			$transport
+		);
+
+		$comment = $service->check( 'jane@webmail-corp.com', 'comments' );
+		$lead    = $service->check( 'jane@webmail-corp.com', 'contact_form_7' );
+
+		$this->assertTrue( $comment->is_allowed() );
+		$this->assertSame( array(), $comment->result->reasons );
+		$this->assertTrue( $comment->result->free_email );
+		$this->assertTrue( $lead->is_denied() );
+		$this->assertSame( array( 'free_email' ), $lead->result->reasons );
+	}
+
+	/**
+	 * @dataProvider freeMailDenials
+	 *
+	 * @param array  $response What the API answers on top of free_email.
+	 * @param array  $stored   Stored settings on top of key and form action.
+	 * @param string $expected The message at the field.
+	 */
+	public function testFreeMailDenialAsksForABusinessAddress( array $response, array $stored, string $expected ): void {
+		$transport = MockTransport::responding_with( array_merge( array( 'result' => 'valid', 'free_email' => true ), $response ) );
+		$service   = $this->service(
+			array_merge( array( 'api_key' => 'k', 'free_email_actions' => array( 'contact_form_7' => 'block' ) ), $stored ),
+			$transport
+		);
+
+		$decision = $service->check( 'jane@webmail-corp.com', 'contact_form_7' );
+
+		$this->assertTrue( $decision->is_denied() );
+		$this->assertSame( $expected, $decision->message() );
+	}
+
+	public static function freeMailDenials(): array {
+		$undeliverable = 'This email address can\'t receive mail. Check it for typos.';
+		$business      = 'Use your business email address for this form.';
+
+		return array(
+			'only free mail'               => array( array(), array(), $business ),
+			'flagged for something else'   => array( array( 'parked' => true ), array(), $business ),
+			'mailbox invalid as well'      => array( array( 'result' => 'invalid' ), array(), $undeliverable ),
+			'domain blocklisted as well'   => array( array( 'domain' => array( 'blocked' => true ) ), array(), $undeliverable ),
+			'the site owner\'s own message' => array( array(), array( 'blocked_message' => 'Work address only.' ), 'Work address only.' ),
+		);
+	}
+
 	public function testDifferentAddressesAreEachChecked(): void {
 		$transport = MockTransport::responding_with( array( 'result' => 'valid' ), 202 );
 		$service   = $this->service( array( 'api_key' => 'k' ), $transport );

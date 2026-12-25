@@ -65,6 +65,19 @@ final class Reason {
 	const SPAM_TRAP = Signal::SPAM_TRAP;
 
 	/**
+	 * Appended when the `blocked_domain` signal is active (spec 6.5): the
+	 * domain is on the API's curated blocklist of malicious or impersonation
+	 * domains.
+	 */
+	const BLOCKED_DOMAIN = Signal::BLOCKED_DOMAIN;
+
+	/** Appended when the `free_email` signal is active (spec 6.5): a freemail provider. */
+	const FREE_EMAIL = Signal::FREE_EMAIL;
+
+	/** Appended when the `parked` signal is active (spec 6.5): a parked or for-sale domain. */
+	const PARKED = Signal::PARKED;
+
+	/**
 	 * Static members only, never instantiated.
 	 */
 	private function __construct() {
