@@ -9,6 +9,7 @@ namespace HostSherlock\EmailGuardWp;
 
 use HostSherlock\EmailGuardWp\Guard\Guard;
 use HostSherlock\EmailGuardWp\Guard\Reporter;
+use HostSherlock\EmailGuardWp\Guard\Signal;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -40,7 +41,8 @@ class GuardService {
 	private $reporter;
 
 	/**
-	 * Guard results of this request, keyed by the trimmed address.
+	 * Guard results of this request, keyed by the form's free-mail action and
+	 * the trimmed address.
 	 *
 	 * @var array<string, \HostSherlock\EmailGuardWp\Guard\Result>
 	 */
@@ -77,12 +79,15 @@ class GuardService {
 
 		// One address, one API call and one logged decision per request:
 		// WooCommerce checkout with account creation checks the same address
-		// on two hooks.
-		if ( isset( $this->results[ $email ] ) ) {
-			$result = $this->results[ $email ];
+		// on two hooks. Free mail is the one token set per form, so two forms
+		// share a result only when they treat it alike.
+		$key = $this->settings->free_email_action( $form_id ) . ':' . $email;
+		if ( isset( $this->results[ $key ] ) ) {
+			$result = $this->results[ $key ];
 		} else {
-			$result                  = $this->guard()->check( $email );
-			$this->results[ $email ] = $result;
+			$guard                 = $this->guard()->with_policy( $this->settings->block_on( $form_id ), $this->settings->review_on( $form_id ) );
+			$result                = $guard->check( $email );
+			$this->results[ $key ] = $result;
 
 			$this->log->add( $form_id, $result );
 			$this->key_status->record_check( $result );
@@ -103,13 +108,27 @@ class GuardService {
 			 */
 			$message = apply_filters(
 				'hostsherlock_email_guard_denied_message',
-				$this->settings->blocked_message(),
+				$this->settings->blocked_message( $this->denied_for_free_email_only( $result ) ),
 				$result,
 				$form_id
 			);
 		}
 
 		return new Decision( $result, $denied, $flagged, $message );
+	}
+
+	/**
+	 * Whether the free mail setting of the form is all that denied the address.
+	 * Its mailbox works then, so "can't receive mail" would be wrong.
+	 *
+	 * @param \HostSherlock\EmailGuardWp\Guard\Result $result A denied result.
+	 * @return bool
+	 */
+	private function denied_for_free_email_only( $result ) {
+		$found = array_merge( array( $result->verdict ), $result->reasons );
+
+		return in_array( Signal::FREE_EMAIL, $found, true )
+			&& array() === array_intersect( $this->settings->block_on(), $found );
 	}
 
 	/**

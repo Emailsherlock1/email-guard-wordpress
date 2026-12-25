@@ -90,6 +90,28 @@ class Result {
 	public $payment_refusal;
 
 	/**
+	 * The blocked_domain signal (spec 6.5): the domain is on the API's curated
+	 * blocklist. Only ever set by the remote check, never on a degraded one.
+	 *
+	 * @var bool
+	 */
+	public $blocked_domain;
+
+	/** @var string|null Public label of the block when $blocked_domain is true and one was recorded, informational. */
+	public $blocked_domain_label;
+
+	/**
+	 * The free_email signal (spec 6.5): the domain is a freemail provider.
+	 * False also while the API has not classified the domain.
+	 *
+	 * @var bool
+	 */
+	public $free_email;
+
+	/** @var bool The parked signal (spec 6.5): the domain is parked or for sale. */
+	public $parked;
+
+	/**
 	 * @param string      $verdict        Verdict constant.
 	 * @param string      $action         Action constant.
 	 * @param string[]    $reasons        Ordered reason codes.
@@ -102,8 +124,12 @@ class Result {
 	 * @param bool        $spam_trap      Spam-trap signal.
 	 * @param string|null $spam_trap_type How the trap was identified.
 	 * @param string|null $payment_refusal Error code of a 402 answer.
+	 * @param bool        $blocked_domain Blocked-domain signal.
+	 * @param string|null $blocked_domain_label Public label of the block.
+	 * @param bool        $free_email     Free-email signal.
+	 * @param bool        $parked         Parked signal.
 	 */
-	public function __construct( $verdict, $action, $reasons, $degraded, $api_called, $api_response = null, $relay = false, $relay_provider = null, $domain = null, $spam_trap = false, $spam_trap_type = null, $payment_refusal = null ) {
+	public function __construct( $verdict, $action, $reasons, $degraded, $api_called, $api_response = null, $relay = false, $relay_provider = null, $domain = null, $spam_trap = false, $spam_trap_type = null, $payment_refusal = null, $blocked_domain = false, $blocked_domain_label = null, $free_email = false, $parked = false ) {
 		$this->verdict        = $verdict;
 		$this->action         = $action;
 		$this->reasons        = $reasons;
@@ -117,6 +143,11 @@ class Result {
 		$this->spam_trap_type = $spam_trap_type;
 
 		$this->payment_refusal = $payment_refusal;
+
+		$this->blocked_domain       = $blocked_domain;
+		$this->blocked_domain_label = $blocked_domain_label;
+		$this->free_email           = $free_email;
+		$this->parked               = $parked;
 	}
 
 	/** @return bool */
