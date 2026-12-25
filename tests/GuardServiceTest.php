@@ -290,4 +290,137 @@ final class GuardServiceTest extends TestCase {
 		$this->assertStringContainsString( 'realcompany.com', $body );
 		$this->assertStringNotContainsString( 'jane', $body );
 	}
+
+	/**
+	 * Registers a listener that records the arguments of every decision action.
+	 *
+	 * @return \ArrayObject List of argument arrays, one per call.
+	 */
+	private function record_decision_actions(): \ArrayObject {
+		$calls = new \ArrayObject();
+		add_action(
+			'hostsherlock_email_guard_decision',
+			static function ( ...$args ) use ( $calls ) {
+				$calls->append( $args );
+			},
+			10,
+			99
+		);
+
+		return $calls;
+	}
+
+	/**
+	 * @return array<string, array{0: string, 1: string}>
+	 */
+	public static function policyActions(): array {
+		return array(
+			'allow' => array( 'allow', 'allow' ),
+			'flag'  => array( 'flag', 'review' ),
+			'deny'  => array( 'block', 'deny' ),
+		);
+	}
+
+	/**
+	 * @dataProvider policyActions
+	 */
+	public function testDecisionActionFiresOnceWithDecisionAndContext( string $policy, string $action ): void {
+		$service = $this->service(
+			array( 'verdict_actions' => array( 'disposable' => $policy ) ),
+			MockTransport::responding_with( array(), 202 )
+		);
+		$calls   = $this->record_decision_actions();
+
+		$decision = $service->check( 'Someone@Mailinator.com', 'gravity_forms', 5 );
+
+		$this->assertSame(
+			array(
+				array(
+					array(
+						'action'   => $action,
+						'verdict'  => 'disposable',
+						'reasons'  => $decision->result->reasons,
+						'degraded' => false,
+						'domain'   => 'mailinator.com',
+					),
+					array(
+						'adapter' => 'gravity_forms',
+						'form_id' => '5',
+					),
+				),
+			),
+			$calls->getArrayCopy()
+		);
+		$this->assertNotSame( array(), $decision->result->reasons );
+		$this->assertStringNotContainsStringIgnoringCase( 'someone', (string) wp_json_encode( $calls->getArrayCopy() ) );
+	}
+
+	public function testDecisionActionReportsADegradedCheck(): void {
+		$service = $this->service( array( 'api_key' => 'k' ), MockTransport::unavailable() );
+		$calls   = $this->record_decision_actions();
+
+		$service->check( 'jane@realcompany.com', 'comments' );
+
+		$this->assertCount( 1, $calls );
+		$this->assertTrue( $calls[0][0]['degraded'] );
+		$this->assertSame( array( 'api_unavailable' ), $calls[0][0]['reasons'] );
+	}
+
+	public function testDecisionActionFiresOncePerAddressAndNotForAnEmptyOne(): void {
+		$service = $this->service( array(), MockTransport::responding_with( array(), 202 ) );
+		$calls   = $this->record_decision_actions();
+
+		$service->check( '  ', 'woocommerce' );
+		$service->check( 'jane@shop-customer.com', 'woocommerce' );
+		$service->check( ' jane@shop-customer.com ', 'registration' );
+		$service->check( 'john@other-customer.com', 'woocommerce' );
+
+		$this->assertSame( array( 'shop-customer.com', 'other-customer.com' ), array_column( array_column( $calls->getArrayCopy(), 0 ), 'domain' ) );
+		// WooCommerce has no form id.
+		$this->assertSame( array( 'adapter' => 'woocommerce', 'form_id' => null ), $calls[0][1] );
+	}
+
+	/**
+	 * @return array<string, array{0: string, 1: bool, 2: bool, 3: \Throwable}>
+	 */
+	public static function throwingListeners(): array {
+		return array(
+			'allow, exception' => array( 'allow', false, false, new \RuntimeException( 'Slack is down' ) ),
+			'flag, exception'  => array( 'flag', false, true, new \RuntimeException( 'Slack is down' ) ),
+			'deny, exception'  => array( 'block', true, false, new \RuntimeException( 'Slack is down' ) ),
+			'deny, PHP error'  => array( 'block', true, false, new \TypeError( 'Slack is down' ) ),
+		);
+	}
+
+	/**
+	 * @dataProvider throwingListeners
+	 */
+	public function testThrowingListenerLeavesTheDecisionAloneAndIsLogged( string $policy, bool $denied, bool $flagged, \Throwable $thrown ): void {
+		$service = $this->service(
+			array( 'verdict_actions' => array( 'disposable' => $policy ) ),
+			MockTransport::responding_with( array(), 202 )
+		);
+		add_action(
+			'hostsherlock_email_guard_decision',
+			static function () use ( $thrown ) {
+				throw $thrown;
+			}
+		);
+
+		$log      = (string) tempnam( sys_get_temp_dir(), 'heg' );
+		$previous = (string) ini_set( 'error_log', $log );
+		try {
+			$decision = $service->check( 'x@mailinator.com', 'comments' );
+			$logged   = (string) file_get_contents( $log );
+		} finally {
+			ini_set( 'error_log', $previous );
+			unlink( $log );
+		}
+
+		$this->assertSame( $denied, $decision->is_denied() );
+		$this->assertSame( $flagged, $decision->is_flagged() );
+		$this->assertSame( $denied, '' !== $decision->message() );
+		$this->assertCount( 1, ( new DecisionLog( new Settings() ) )->entries() );
+		$this->assertStringContainsString( get_class( $thrown ) . ': Slack is down', $logged );
+	}
 }

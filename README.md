@@ -50,6 +50,50 @@ up (spec 1.7.0), local checks keep working and the rest passes. Either way
 outage or an empty quota into a blocked form. `fail_open` is a checkbox in the
 policy section.
 
+## React to a decision
+
+`hostsherlock_email_guard_decision` fires once per checked address and
+request, for allowed, flagged and denied addresses alike:
+
+```php
+add_action( 'hostsherlock_email_guard_decision', function ( $decision, $context ) {
+	if ( 'deny' !== $decision['action'] ) {
+		return;
+	}
+
+	wp_remote_post( MY_SLACK_WEBHOOK_URL, array(
+		'blocking' => false,
+		'headers'  => array( 'Content-Type' => 'application/json' ),
+		'body'     => wp_json_encode( array(
+			'text' => sprintf( 'Blocked %s on %s: %s', $decision['domain'], $context['adapter'], implode( ', ', $decision['reasons'] ) ),
+		) ),
+	) );
+}, 10, 2 );
+```
+
+| Argument | Key | Value |
+|---|---|---|
+| `$decision` | `action` | `allow`, `review` (flagged) or `deny` |
+| | `verdict` | `valid`, `invalid`, `disposable`, `role`, `catch_all` or `unknown` |
+| | `reasons` | list of reason codes, possibly empty |
+| | `degraded` | `true` when the API could not check the address |
+| | `domain` | lowercased domain, `null` when the input had no usable one |
+| `$context` | `adapter` | which surface: `comments`, `registration`, `woocommerce`, `contact_form_7`, `wpforms`, `gravity_forms`, `elementor_forms`, `fluent_forms`, `ninja_forms`, `formidable_forms`, or the id of your own adapter |
+| | `form_id` | the form plugin's own form id as a string; `null` for comments, registration and WooCommerce |
+
+- **The address is not in the arguments, only its domain.** The part before
+  the @ is personal data. If you need it, read it from the request yourself;
+  where it ends up is then your responsibility.
+- An address checked twice in one request (WooCommerce checkout with account
+  creation) fires once, with the context of the first check.
+- Listeners run while the visitor waits for the form. Send HTTP calls
+  non-blocking or queue them.
+- A listener cannot change the decision, and one that throws does not break
+  the form: the exception is caught, listeners after it are skipped, and with
+  `WP_DEBUG` on it goes to the error log.
+- Your own adapter passes its form id as the optional third argument of
+  `GuardService::check()`.
+
 ## Decision events (opt-in)
 
 Off by default. With an API key set and "Send decision events to my

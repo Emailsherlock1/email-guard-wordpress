@@ -9,6 +9,7 @@ namespace HostSherlock\EmailGuardWp;
 
 use HostSherlock\EmailGuardWp\Guard\Guard;
 use HostSherlock\EmailGuardWp\Guard\Reporter;
+use HostSherlock\EmailGuardWp\Guard\Result;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -18,9 +19,9 @@ if ( ! defined( 'ABSPATH' ) ) {
  * One entry point for every adapter: check() runs the guard, writes the
  * local decision log, remembers whether the API refused the key for lack of
  * credits, queues the telemetry event (sent only when the site owner turned
- * decision events on), and maps the spec action
- * (allow / deny / review) onto what a WordPress form can do (pass / reject
- * with message / pass but flag).
+ * decision events on), fires the decision action for integrators, and maps
+ * the spec action (allow / deny / review) onto what a WordPress form can do
+ * (pass / reject with message / pass but flag).
  */
 class GuardService {
 
@@ -42,7 +43,7 @@ class GuardService {
 	/**
 	 * Guard results of this request, keyed by the trimmed address.
 	 *
-	 * @var array<string, \HostSherlock\EmailGuardWp\Guard\Result>
+	 * @var array<string, Result>
 	 */
 	private $results = array();
 
@@ -64,11 +65,12 @@ class GuardService {
 	/**
 	 * Check one address on behalf of a form adapter.
 	 *
-	 * @param string $email   Raw form input.
-	 * @param string $form_id Adapter id, for the log and per-form policy.
+	 * @param string          $email        Raw form input.
+	 * @param string          $form_id      Adapter id, for the log and per-form policy.
+	 * @param int|string|null $host_form_id The form plugin's own id of the submitted form, where the adapter knows it.
 	 * @return Decision
 	 */
-	public function check( $email, $form_id ) {
+	public function check( $email, $form_id, $host_form_id = null ) {
 		$email = is_string( $email ) ? trim( $email ) : '';
 		if ( '' === $email ) {
 			// Nothing to check. Required-field validation is the form's job.
@@ -87,6 +89,7 @@ class GuardService {
 			$this->log->add( $form_id, $result );
 			$this->key_status->record_check( $result );
 			$this->reporter()->record( $result );
+			$this->fire_decision_action( $result, $form_id, $host_form_id );
 		}
 
 		$denied  = $result->is_denied();
@@ -110,6 +113,66 @@ class GuardService {
 		}
 
 		return new Decision( $result, $denied, $flagged, $message );
+	}
+
+	/**
+	 * Tell integrators about a decision. Listeners get arrays, not the Result,
+	 * so none of them can change what the form does with the address.
+	 *
+	 * @param Result          $result       The guard decision.
+	 * @param string          $form_id      Adapter id.
+	 * @param int|string|null $host_form_id The form plugin's own form id, or null.
+	 */
+	private function fire_decision_action( Result $result, $form_id, $host_form_id ) {
+		$decision = array(
+			'action'   => $result->action,
+			'verdict'  => $result->verdict,
+			'reasons'  => $result->reasons,
+			'degraded' => $result->degraded,
+			'domain'   => $result->domain,
+		);
+		$context  = array(
+			'adapter' => $form_id,
+			'form_id' => is_scalar( $host_form_id ) && '' !== (string) $host_form_id ? (string) $host_form_id : null,
+		);
+
+		try {
+			/**
+			 * Fires after each guard decision, once per checked address and
+			 * request: allow, review (flagged) and deny alike.
+			 *
+			 * The address is not passed, only its domain: the part before the
+			 * @ is personal data. A listener that needs it reads it from the
+			 * request itself and is then responsible for where it ends up.
+			 *
+			 * Listeners run while the visitor waits for the form, so send
+			 * slow work (HTTP calls) non-blocking or queue it. An exception
+			 * is caught and the form goes on; listeners after the one that
+			 * threw are skipped, and with WP_DEBUG on it is written to the
+			 * error log.
+			 *
+			 * @param array $decision {
+			 *     The decision.
+			 *
+			 *     @type string      $action   'allow', 'review' or 'deny'.
+			 *     @type string      $verdict  'valid', 'invalid', 'disposable', 'role', 'catch_all' or 'unknown'.
+			 *     @type string[]    $reasons  Reason codes, possibly empty.
+			 *     @type bool        $degraded Whether the API could not check the address.
+			 *     @type string|null $domain   Lowercased domain, null when the input had no usable one.
+			 * }
+			 * @param array $context {
+			 *     Where the address was typed.
+			 *
+			 *     @type string      $adapter Adapter id, for example 'woocommerce' or 'gravity_forms'.
+			 *     @type string|null $form_id The form plugin's own form id; null for surfaces without one.
+			 * }
+			 */
+			do_action( 'hostsherlock_email_guard_decision', $decision, $context );
+		} catch ( \Throwable $exception ) {
+			if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
+				error_log( sprintf( 'hostsherlock_email_guard_decision listener threw %s: %s in %s:%d', get_class( $exception ), $exception->getMessage(), $exception->getFile(), $exception->getLine() ) ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- deliberate: only with WP_DEBUG, so the listener's author can find out why it did nothing.
+			}
+		}
 	}
 
 	/**

@@ -95,6 +95,7 @@ final class GravityFormsAdapterTest extends TestCase {
 		$this->assertCount( 1, $service->checks );
 		$this->assertSame( 'spam@example.test', $service->checks[0]['email'] );
 		$this->assertSame( 'gravity_forms', $service->checks[0]['form_id'] );
+		$this->assertSame( 1, $service->checks[0]['host_form_id'] );
 	}
 
 	public function test_already_invalid_result_passes_through_without_a_check(): void {

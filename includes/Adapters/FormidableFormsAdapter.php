@@ -79,7 +79,7 @@ class FormidableFormsAdapter implements AdapterInterface {
 			return $errors;
 		}
 
-		$decision = $this->service->check( $email, $this->id() );
+		$decision = $this->service->check( $email, $this->id(), isset( $posted_field->form_id ) ? $posted_field->form_id : null );
 
 		if ( $decision->is_denied() ) {
 			$errors[ $key ] = $decision->message();

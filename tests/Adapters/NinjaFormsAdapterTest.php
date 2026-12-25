@@ -108,8 +108,9 @@ namespace HostSherlock\EmailGuardWp\Tests\Adapters {
 			$this->assertSame(
 				array(
 					array(
-						'email'   => 'bad@example.com',
-						'form_id' => 'ninja_forms',
+						'email'        => 'bad@example.com',
+						'form_id'      => 'ninja_forms',
+						'host_form_id' => 3,
 					),
 				),
 				$service->checks

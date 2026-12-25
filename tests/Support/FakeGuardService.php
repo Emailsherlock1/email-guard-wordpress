@@ -18,7 +18,7 @@ final class FakeGuardService extends GuardService {
 	/** @var Decision */
 	private $decision;
 
-	/** @var array<int, array{email: string, form_id: string}> */
+	/** @var array<int, array{email: string, form_id: string, host_form_id: int|string|null}> */
 	public $checks = array();
 
 	public function __construct( Decision $decision ) {
@@ -27,14 +27,16 @@ final class FakeGuardService extends GuardService {
 	}
 
 	/**
-	 * @param string $email   Raw form input.
-	 * @param string $form_id Adapter id.
+	 * @param string          $email        Raw form input.
+	 * @param string          $form_id      Adapter id.
+	 * @param int|string|null $host_form_id The form plugin's own form id.
 	 * @return Decision
 	 */
-	public function check( $email, $form_id ) {
+	public function check( $email, $form_id, $host_form_id = null ) {
 		$this->checks[] = array(
-			'email'   => $email,
-			'form_id' => $form_id,
+			'email'        => $email,
+			'form_id'      => $form_id,
+			'host_form_id' => $host_form_id,
 		);
 
 		return $this->decision;

@@ -123,6 +123,14 @@ Without a key: nothing. With a key: the typed address goes to the HostSherlock A
 
 Yes. Implement the `AdapterInterface` and add your adapter through the `hostsherlock_email_guard_adapters` filter.
 
+= Can I run my own code when an address is blocked or flagged? =
+
+Yes. The action `hostsherlock_email_guard_decision` fires once per checked address, whether it was allowed, flagged or denied. It passes two arrays: the decision (`action`, `verdict`, `reasons`, `degraded`, `domain`) and the context (`adapter`, `form_id`). `action` is `allow`, `review` (flagged) or `deny`. `form_id` is `null` for comments, registration and WooCommerce.
+
+`add_action( 'hostsherlock_email_guard_decision', 'my_guard_listener', 10, 2 );`
+
+The address itself is not passed, only its domain. If your code needs the address, it has to read it from the request, and you are responsible for where it goes. Your code runs while the visitor waits for the form, so send slow requests non-blocking. If it throws an exception, the decision stands and the form carries on.
+
 = Why did a legitimate address get blocked? =
 
 Check the decision log under Settings > Email Guard. Each decision lists its reasons. If a domain is wrongly on the disposable list, report it to HostSherlock support.

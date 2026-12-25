@@ -76,7 +76,7 @@ class NinjaFormsAdapter implements AdapterInterface {
 				continue;
 			}
 
-			$decision = $this->service->check( $email, $this->id() );
+			$decision = $this->service->check( $email, $this->id(), $form_data['id'] );
 
 			if ( $decision->is_denied() ) {
 				$form_data['errors']['fields'][ $field_id ] = $decision->message();

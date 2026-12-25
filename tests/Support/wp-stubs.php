@@ -9,6 +9,7 @@
  */
 
 define( 'MONTH_IN_SECONDS', 30 * 86400 );
+define( 'WP_DEBUG', true );
 
 $GLOBALS['wp_stub_options']    = array();
 $GLOBALS['wp_stub_transients'] = array();
@@ -225,6 +226,11 @@ function home_url( $path = '' ) {
 
 function is_wp_error( $thing ) {
 	return $thing instanceof WP_Error;
+}
+
+/** Contact Form 7: the form being processed, or null. */
+function wpcf7_get_current_contact_form() {
+	return $GLOBALS['wp_stub_cf7_form'] ?? null;
 }
 
 /**
