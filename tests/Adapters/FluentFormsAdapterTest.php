@@ -41,14 +41,15 @@ final class FluentFormsAdapterTest extends TestCase {
 		$service = FakeGuardService::denying( 'This address is blocked.' );
 		( new FluentFormsAdapter() )->register( $service );
 
-		$error = apply_filters( 'fluentform/validate_input_item_input_email', '', self::FIELD, array( 'email' => ' bad@example.com ' ), array(), null, array() );
+		$error = apply_filters( 'fluentform/validate_input_item_input_email', '', self::FIELD, array( 'email' => ' bad@example.com ' ), array(), (object) array( 'id' => 7 ), array() );
 
 		$this->assertSame( array( 'This address is blocked.' ), $error );
 		$this->assertSame(
 			array(
 				array(
-					'email'   => 'bad@example.com',
-					'form_id' => 'fluent_forms',
+					'email'        => 'bad@example.com',
+					'form_id'      => 'fluent_forms',
+					'host_form_id' => 7,
 				),
 			),
 			$service->checks

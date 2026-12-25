@@ -82,7 +82,7 @@ class WpFormsAdapter implements AdapterInterface {
 				continue;
 			}
 
-			$decision = $this->service->check( $value, $this->id() );
+			$decision = $this->service->check( $value, $this->id(), $form_data['id'] );
 
 			if ( $decision->is_denied() ) {
 				wpforms()->process->errors[ $form_data['id'] ][ $field_id ] = $decision->message();

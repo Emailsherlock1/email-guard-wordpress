@@ -27,6 +27,21 @@ class FakeElementorAjaxHandler {
 	}
 }
 
+/**
+ * Form_Record's settings lookup: '' for a setting the form does not have.
+ */
+class FakeElementorFormRecord {
+
+	public function get_form_settings( $setting ) {
+		$settings = array(
+			'id'           => 'a1b2c3d',
+			'form_post_id' => 99,
+		);
+
+		return isset( $settings[ $setting ] ) ? $settings[ $setting ] : '';
+	}
+}
+
 final class ElementorFormsAdapterTest extends TestCase {
 
 	protected function setUp(): void {
@@ -66,14 +81,15 @@ final class ElementorFormsAdapterTest extends TestCase {
 		$handler = new FakeElementorAjaxHandler();
 		( new ElementorFormsAdapter() )->register( $service );
 
-		do_action( 'elementor_pro/forms/validation/email', $this->email_field( ' bad@example.com ' ), null, $handler );
+		do_action( 'elementor_pro/forms/validation/email', $this->email_field( ' bad@example.com ' ), new FakeElementorFormRecord(), $handler );
 
 		$this->assertSame( array( 'email' => 'This address is blocked.' ), $handler->errors );
 		$this->assertSame(
 			array(
 				array(
-					'email'   => 'bad@example.com',
-					'form_id' => 'elementor_forms',
+					'email'        => 'bad@example.com',
+					'form_id'      => 'elementor_forms',
+					'host_form_id' => 'a1b2c3d',
 				),
 			),
 			$service->checks

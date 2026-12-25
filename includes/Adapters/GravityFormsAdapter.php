@@ -82,7 +82,7 @@ class GravityFormsAdapter implements AdapterInterface {
 			return $result;
 		}
 
-		$decision = $this->service->check( $email, $this->id() );
+		$decision = $this->service->check( $email, $this->id(), isset( $form['id'] ) ? $form['id'] : null );
 
 		if ( $decision->is_denied() ) {
 			return array(

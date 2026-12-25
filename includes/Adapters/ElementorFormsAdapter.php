@@ -58,7 +58,7 @@ class ElementorFormsAdapter implements AdapterInterface {
 
 	/**
 	 * @param array  $field        The field: id, type, value, required.
-	 * @param object $record       The form record (unused).
+	 * @param object $record       The form record; its settings carry the form id.
 	 * @param object $ajax_handler Elementor's AJAX handler with its errors bag and add_error().
 	 */
 	public function validate( $field, $record, $ajax_handler ) {
@@ -77,7 +77,9 @@ class ElementorFormsAdapter implements AdapterInterface {
 			return;
 		}
 
-		$decision = $this->service->check( $email, $this->id() );
+		// The id Elementor gave the form widget; form_post_id would be the page it sits on.
+		$form_id  = is_object( $record ) && method_exists( $record, 'get_form_settings' ) ? $record->get_form_settings( 'id' ) : null;
+		$decision = $this->service->check( $email, $this->id(), $form_id );
 
 		if ( $decision->is_denied() ) {
 			$ajax_handler->add_error( $field['id'], $decision->message() );

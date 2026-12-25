@@ -14,6 +14,13 @@
   business email address for this form."; a message of your own still wins.
 - One address on two forms in the same request is checked once per free mail
   action, not once in total, so each form gets its own decision.
+- New action `hostsherlock_email_guard_decision`: fires once per checked
+  address with the decision (`action`, `verdict`, `reasons`, `degraded`,
+  `domain`) and the context (`adapter`, `form_id`), for allow, review and
+  deny. The address is not passed. An exception from a listener does not
+  change the form outcome.
+- `GuardService::check()` takes the form plugin's own form id as an optional
+  third argument.
 
 ## 0.4.0
 

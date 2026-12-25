@@ -72,7 +72,8 @@ class ContactForm7Adapter implements AdapterInterface {
 			return $result;
 		}
 
-		$decision = $this->service->check( $email, $this->id() );
+		$form     = function_exists( 'wpcf7_get_current_contact_form' ) ? wpcf7_get_current_contact_form() : null;
+		$decision = $this->service->check( $email, $this->id(), null !== $form ? $form->id() : null );
 
 		if ( $decision->is_denied() ) {
 			$result->invalidate( $tag, $decision->message() );

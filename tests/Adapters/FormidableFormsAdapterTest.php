@@ -25,6 +25,8 @@ final class FormidableFormsAdapterTest extends TestCase {
 		$field->id   = 25;
 		$field->type = 'email';
 
+		$field->form_id = 12;
+
 		return $field;
 	}
 
@@ -52,8 +54,9 @@ final class FormidableFormsAdapterTest extends TestCase {
 		$this->assertSame(
 			array(
 				array(
-					'email'   => 'bad@example.com',
-					'form_id' => 'formidable_forms',
+					'email'        => 'bad@example.com',
+					'form_id'      => 'formidable_forms',
+					'host_form_id' => 12,
 				),
 			),
 			$service->checks
