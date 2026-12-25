@@ -129,7 +129,7 @@ class KeyStatus {
 	 * @param string $api_key API key.
 	 * @return string A hash, so the key itself is stored in the settings only.
 	 */
-	private static function fingerprint( $api_key ) {
+	public static function fingerprint( $api_key ) {
 		return hash( 'sha256', $api_key );
 	}
 }

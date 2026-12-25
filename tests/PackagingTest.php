@@ -63,6 +63,7 @@ final class PackagingTest extends TestCase {
 		$this->assertContains( 'hostsherlock-email-guard/data/disposable-snapshot.json', $entries );
 		$this->assertContains( 'hostsherlock-email-guard/data/LICENSE', $entries );
 		$this->assertContains( 'hostsherlock-email-guard/assets/admin.js', $entries );
+		$this->assertContains( 'hostsherlock-email-guard/assets/admin.css', $entries );
 	}
 
 	public function testUnanchoredPatternMatchesAnySegment(): void {

@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- New tab "Your domain" under Settings > Email Guard. One button starts DMARC
+  monitoring for the host of the site address (`POST
+  /v1/domains/{domain}/dmarc`); the tab then shows the record to publish, the
+  result of a live check (`/dmarc/check`), the next DMARC steps
+  (`/next-steps`) and the latest changes (`/changes`). It asks nothing before
+  that button is pressed, and reads steps and changes at most once an hour,
+  only when the tab is opened. Rows about detected website technology are
+  counted, not listed. Every refusal of the API has a message and, where the
+  dashboard can help, a link.
+- The tab needs a key with the `monitoring:read` and `monitoring:write`
+  scopes: a Guard key created with "Allow domain monitoring" ticked, or an
+  ordinary API key.
+- What the API answered is stored with a hash of the key and the domain, so
+  after a change of either nothing of the old account is shown. Uninstall
+  removes it.
+- New filter `hostsherlock_email_guard_domain` for a site whose mail runs on
+  another domain.
 - New action `hostsherlock_email_guard_decision`: fires once per checked
   address with the decision (`action`, `verdict`, `reasons`, `degraded`,
   `domain`) and the context (`adapter`, `form_id`), for allow, review and

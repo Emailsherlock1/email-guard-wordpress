@@ -51,7 +51,7 @@ namespace HostSherlock\EmailGuardWp\Tests {
 		public function testReadmeNamesEveryEndpointAndEventField(): void {
 			$section = $this->readme_section( 'External services' );
 
-			foreach ( array( '/v1/verify/single', '/v1/guard/events', '/v1/credits' ) as $endpoint ) {
+			foreach ( array( '/v1/verify/single', '/v1/guard/events', '/v1/credits', '/v1/domains/{domain}/dmarc', '/v1/domains/{domain}/dmarc/check', '/v1/domains/{domain}/changes', '/v1/domains/{domain}/next-steps' ) as $endpoint ) {
 				$this->assertStringContainsString( $endpoint, $section );
 			}
 			foreach ( $this->event_fields() as $field ) {

@@ -8,6 +8,8 @@
  * CF7 validation result) belong in the test file that needs them, not here.
  */
 
+define( 'MINUTE_IN_SECONDS', 60 );
+define( 'HOUR_IN_SECONDS', 3600 );
 define( 'MONTH_IN_SECONDS', 30 * 86400 );
 define( 'WP_DEBUG', true );
 
@@ -15,8 +17,14 @@ $GLOBALS['wp_stub_options']    = array();
 $GLOBALS['wp_stub_transients'] = array();
 $GLOBALS['wp_stub_filters']    = array();
 
+/** Seconds each transient was stored for. */
+$GLOBALS['wp_stub_transient_ttl'] = array();
+
 /** Id of the current admin screen. */
 $GLOBALS['wp_stub_screen'] = 'dashboard';
+
+/** Site address. */
+$GLOBALS['wp_stub_home'] = 'https://example.test';
 
 /** Every request made through the WordPress HTTP API: method, url, args. */
 $GLOBALS['wp_stub_http_requests'] = array();
@@ -32,6 +40,9 @@ function wp_stubs_reset() {
 
 	$GLOBALS['wp_stub_transients'] = array();
 	$GLOBALS['wp_stub_screen']     = 'dashboard';
+	$GLOBALS['wp_stub_home']       = 'https://example.test';
+
+	$GLOBALS['wp_stub_transient_ttl'] = array();
 
 	$GLOBALS['wp_stub_http_requests'] = array();
 	$GLOBALS['wp_stub_http_response'] = array( 'code' => 200, 'body' => '{}' );
@@ -123,7 +134,8 @@ function get_transient( $name ) {
 }
 
 function set_transient( $name, $value, $expiration = 0 ) {
-	$GLOBALS['wp_stub_transients'][ $name ] = $value;
+	$GLOBALS['wp_stub_transients'][ $name ]    = $value;
+	$GLOBALS['wp_stub_transient_ttl'][ $name ] = $expiration;
 
 	return true;
 }
@@ -156,6 +168,24 @@ function esc_html_e( $text, $domain = 'default' ) {
 
 function admin_url( $path = '' ) {
 	return 'https://example.test/wp-admin/' . $path;
+}
+
+function add_query_arg( $key, $value = null, $url = '' ) {
+	if ( is_array( $key ) ) {
+		$url = $value;
+	} else {
+		$key = array( $key => $value );
+	}
+
+	return $url . ( false === strpos( $url, '?' ) ? '?' : '&' ) . http_build_query( $key );
+}
+
+function wp_parse_url( $url, $component = -1 ) {
+	return parse_url( $url, $component );
+}
+
+function wp_nonce_field( $action = -1 ) {
+	echo '<input type="hidden" name="_wpnonce" value="' . esc_attr( 'nonce-' . $action ) . '">';
 }
 
 function settings_fields( $group ) {
@@ -221,7 +251,7 @@ function wp_json_encode( $data, $options = 0, $depth = 512 ) {
 }
 
 function home_url( $path = '' ) {
-	return 'https://example.test' . $path;
+	return $GLOBALS['wp_stub_home'] . $path;
 }
 
 function is_wp_error( $thing ) {

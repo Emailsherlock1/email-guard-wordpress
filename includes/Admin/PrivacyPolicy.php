@@ -41,6 +41,7 @@ class PrivacyPolicy {
 		$owner_notes = array(
 			__( 'Without an API key, Email Guard checks addresses on your own server and sends nothing to HostSherlock. Leave out the paragraphs about HostSherlock in that case. Leave out the paragraph about decision events unless you turned them on under Settings > Email Guard.', 'hostsherlock-email-guard' ),
 			__( 'The text about what HostSherlock stores holds for a Guard key. An ordinary HostSherlock API key stores the checked address in plain text, in your HostSherlock lookup history and in the HostSherlock result cache.', 'hostsherlock-email-guard' ),
+			__( 'The "Your domain" tab sends the domain name of this site to HostSherlock once you start DMARC monitoring there. It sends nothing about your visitors, so the text below does not mention it.', 'hostsherlock-email-guard' ),
 		);
 
 		$policy = array(
