@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- New setting "Client ID" for agencies: with a key of a provider account, every
+  request (verify, decision events, connection test, "Your domain" tab) carries
+  it as `X-Client-Id`, so usage and dashboard data land on that client. Without
+  one no header is sent.
+- The connection test tells a rejected client ID from a rejected key.
+- Stored answers of the API are tied to the client ID as well as the key, so a
+  change of either shows nothing of the old account.
 - New tab "Your domain" under Settings > Email Guard. One button starts DMARC
   monitoring for the host of the site address (`POST
   /v1/domains/{domain}/dmarc`); the tab then shows the record to publish, the

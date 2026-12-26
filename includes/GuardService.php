@@ -217,7 +217,9 @@ class GuardService {
 				$this->settings->events_api_key(),
 				$this->settings->site_key(),
 				$config['base_url'],
-				$config['timeout_ms']
+				$config['timeout_ms'],
+				null,
+				$config['client_id']
 			);
 		}
 

@@ -198,6 +198,17 @@ class SettingsPage {
 						</td>
 					</tr>
 					<tr>
+						<th scope="row"><label for="hostsherlock-email-guard-client-id"><?php esc_html_e( 'Client ID', 'hostsherlock-email-guard' ); ?></label></th>
+						<td>
+							<input type="text" id="hostsherlock-email-guard-client-id" class="regular-text" inputmode="numeric" autocomplete="off"
+								name="<?php echo esc_attr( Settings::OPTION ); ?>[client_id]"
+								value="<?php echo esc_attr( $settings['client_id'] ); ?>">
+							<p class="description">
+								<?php esc_html_e( 'Only for agencies that run several client sites with one key. Enter the ID of the client this site belongs to, from the customer list in your HostSherlock dashboard: checks, events and domain monitoring are then booked on that client. Needs a key of your agency (provider) account. Leave it empty on your own site.', 'hostsherlock-email-guard' ); ?>
+							</p>
+						</td>
+					</tr>
+					<tr>
 						<th scope="row"><?php esc_html_e( 'Decision events', 'hostsherlock-email-guard' ); ?></th>
 						<td>
 							<label>

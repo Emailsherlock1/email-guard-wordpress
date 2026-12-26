@@ -61,7 +61,7 @@ The plugin adds a suggested text for your privacy policy under Settings > Privac
 
 This plugin can use the HostSherlock API at `api.hostsherlock.com`. It is only called once you enter an API key. Without a key, no request leaves your server.
 
-Every request carries your API key, the name and version of this plugin in the user agent, and, like any web request, the IP address of your server. It does not carry your site URL. The "Your domain" tab (4. below) sends the domain name of your site, because that is what it asks about.
+Every request carries your API key, your client ID if you entered one (header `X-Client-Id`), the name and version of this plugin in the user agent, and, like any web request, the IP address of your server. It does not carry your site URL. The "Your domain" tab (4. below) sends the domain name of your site, because that is what it asks about.
 
 **1. Verification: `POST /v1/verify/single`, on as soon as a key is set**
 
@@ -110,6 +110,7 @@ This service is provided by HostSherlock: [terms of service](https://www.hostshe
 2. Done for local checks: comments and registration are protected right away.
 3. Optional: create a Guard key on the Email Guard setup page of your [HostSherlock](https://www.hostsherlock.com) dashboard and enter it under Settings > Email Guard, then press "Test connection".
 4. Optional: turn on "Send decision events to my HostSherlock dashboard" to see there what the guard blocked. With more than one site, create a Guard property for each and paste its site key, so decisions attribute to the right one.
+5. Agencies: to run client sites with one key of your provider account, enter the ID of the client under "Client ID" on each site. See the FAQ.
 
 == Frequently Asked Questions ==
 
@@ -124,6 +125,14 @@ No. A failed API call degrades the check to the local rules, and by default the 
 = What happens when my credits run out? =
 
 The HostSherlock API then refuses the live check, and the guard falls back to its local rules like in an outage. Administrators see a notice with the reason on the dashboard and under Settings > Email Guard, until a live check works again.
+
+= I run an agency. Can I use one key on all client sites? =
+
+Yes, with a HostSherlock provider account, where each client is an account of its own below yours. Create one Guard key in the provider account and enter it on every site. Then enter the client's ID under Settings > Email Guard > Client ID. You find it in the ID column of the customer list in your HostSherlock dashboard.
+
+Every request of that site then carries the ID in the header `X-Client-Id`, and checks, decision events and domain monitoring are booked on that client. Without a client ID they are booked on your own account.
+
+"Test connection" tells you whether the key works and whether it reaches that client. Entering an ID with a key of an ordinary account makes the API refuse every request, and only the local checks run.
 
 = What data leaves my site? =
 

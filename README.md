@@ -109,6 +109,26 @@ only, and the connection test then sends no event.
 policy text. A new event field goes into both; `tests/DisclosureTest.php`
 fails until it does.
 
+## One key for many client sites (agencies)
+
+A key of a HostSherlock provider account can work in one of its client
+accounts. The setting "Client ID" (`client_id`) names the client this site
+belongs to, by the number in the ID column of the customer list
+(`/admin/my/clients`). Every request then carries it as `X-Client-Id`, so usage,
+decision events and domain monitoring land on that client. Without one the
+header is absent, never empty: the API refuses an empty one.
+
+- `Guard\RequestHeaders` is the only place that builds the key and client
+  headers. A new API call takes them from there; `tests/ClientIdTest.php` fails
+  on a second place.
+- Only a number is saved. Anything else keeps the saved ID and shows an error,
+  so a typo does not book the site on the agency's own account.
+- The connection test tells three answers apart: key rejected (401), key valid
+  but client not reachable (404 `client_not_found`), key valid but not of a
+  provider account (400 `client_id_not_allowed`).
+- On a form, a refused client ID degrades the check like any failed API call:
+  the local checks run and `fail_open` decides.
+
 ## Key status in wp-admin
 
 A verify call answered with HTTP 402 degrades like any failed call, and
@@ -127,11 +147,12 @@ answers, `Admin\ApiRefusal` maps each gate to a message and a link.
   keeps the last setup answer in the option `hostsherlock_email_guard_domain`.
 - Changes and next steps are read when the tab is opened after the start, and
   kept in a transient for an hour, a refusal for five minutes.
-- Everything stored carries a hash of the API key and the domain. DMARC
-  reports belong to one HostSherlock account, so an answer read with another
-  key counts as absent.
+- Everything stored carries a hash of the API key with the client ID, and the
+  domain. DMARC reports belong to one HostSherlock account, so an answer read
+  with another key or for another client counts as absent.
 - A 404 means the account does not watch the domain anymore: the stored setup
-  is dropped and the start button comes back.
+  is dropped and the start button comes back. The exception is
+  `client_not_found`, which says nothing about the domain and drops nothing.
 - `hostsherlock_email_guard_domain` filters the domain (default: host of
   `home_url()` without `www.`).
 

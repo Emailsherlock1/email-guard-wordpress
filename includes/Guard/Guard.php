@@ -28,6 +28,7 @@ class Guard {
 
 	const DEFAULTS = array(
 		'api_key'    => null,
+		'client_id'  => null,
 		'block_on'   => array( 'invalid', 'disposable' ),
 		'review_on'  => array(),
 		'fail_open'  => true,
@@ -35,7 +36,7 @@ class Guard {
 		'base_url'   => self::DEFAULT_BASE_URL,
 	);
 
-	/** @var array Merged configuration (spec section 6.3 plus base_url). */
+	/** @var array Merged configuration (spec section 6.3 plus base_url and client_id). */
 	private $config;
 
 	/** @var TransportInterface */
@@ -45,7 +46,7 @@ class Guard {
 	private $snapshot;
 
 	/**
-	 * @param array                   $config    Keys as in spec section 6.3, plus base_url.
+	 * @param array                   $config    Keys as in spec section 6.3, plus base_url and client_id.
 	 * @param TransportInterface|null $transport HTTP transport; defaults to WpTransport.
 	 * @param DisposableSnapshot|null $snapshot  Disposable snapshot; defaults to the bundled one.
 	 * @throws \InvalidArgumentException On unknown config keys.
@@ -208,11 +209,7 @@ class Guard {
 	private function call_api( $address ) {
 		$response = $this->transport->post(
 			rtrim( $this->config['base_url'], '/' ) . '/v1/verify/single',
-			array(
-				'X-API-Key'    => (string) $this->config['api_key'],
-				'Content-Type' => 'application/json',
-				'Accept'       => 'application/json',
-			),
+			RequestHeaders::build_json( $this->config['api_key'], $this->config['client_id'] ),
 			(string) wp_json_encode( array( 'email' => $address ) ),
 			(int) $this->config['timeout_ms']
 		);
@@ -224,7 +221,7 @@ class Guard {
 				TransportException::KIND_HTTP,
 				$response->status_code,
 				null,
-				self::error_code( $response->body )
+				$response->error_field( 'code' )
 			);
 		}
 		$data = json_decode( $response->body, true );
@@ -237,19 +234,6 @@ class Guard {
 
 		// phpcs:enable WordPress.Security.EscapeOutput.ExceptionNotEscaped
 		return $data;
-	}
-
-	/**
-	 * The code of an API error body, `{"error": {"code": "...", ...}}`.
-	 *
-	 * @param string $body Raw response body.
-	 * @return string|null Null when the body carries none.
-	 */
-	private static function error_code( $body ) {
-		$data = json_decode( $body, true );
-		$code = is_array( $data ) && isset( $data['error']['code'] ) ? $data['error']['code'] : null;
-
-		return is_string( $code ) && '' !== $code ? $code : null;
 	}
 
 	/**

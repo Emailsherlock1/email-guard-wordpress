@@ -23,6 +23,9 @@ $GLOBALS['wp_stub_transient_ttl'] = array();
 /** Id of the current admin screen. */
 $GLOBALS['wp_stub_screen'] = 'dashboard';
 
+/** Messages of add_settings_error(). */
+$GLOBALS['wp_stub_settings_errors'] = array();
+
 /** Site address. */
 $GLOBALS['wp_stub_home'] = 'https://example.test';
 
@@ -43,6 +46,8 @@ function wp_stubs_reset() {
 	$GLOBALS['wp_stub_home']       = 'https://example.test';
 
 	$GLOBALS['wp_stub_transient_ttl'] = array();
+
+	$GLOBALS['wp_stub_settings_errors'] = array();
 
 	$GLOBALS['wp_stub_http_requests'] = array();
 	$GLOBALS['wp_stub_http_response'] = array( 'code' => 200, 'body' => '{}' );
@@ -186,6 +191,10 @@ function wp_parse_url( $url, $component = -1 ) {
 
 function wp_nonce_field( $action = -1 ) {
 	echo '<input type="hidden" name="_wpnonce" value="' . esc_attr( 'nonce-' . $action ) . '">';
+}
+
+function add_settings_error( $setting, $code, $message, $type = 'error' ) {
+	$GLOBALS['wp_stub_settings_errors'][] = $message;
 }
 
 function settings_fields( $group ) {

@@ -35,6 +35,9 @@ class Settings {
 	 */
 	const POLICY_TOKENS = array( 'invalid', 'disposable', 'role', 'catch_all', 'unknown', Signal::RELAY, Signal::SPAM_TRAP );
 
+	/** What a client ID looks like: the number of a client account. */
+	const CLIENT_ID_PATTERN = '/^[1-9][0-9]{0,9}$/D';
+
 	/** @var array|null Cached merged settings. */
 	private $settings = null;
 
@@ -45,6 +48,7 @@ class Settings {
 		return array(
 			'api_key'         => '',
 			'site_key'        => '',
+			'client_id'       => '',
 			'send_events'     => false,
 			'fail_open'       => true,
 			'verdict_actions' => array(
@@ -127,6 +131,15 @@ class Settings {
 	}
 
 	/**
+	 * @return string|null Client account the key works in, null when not set.
+	 */
+	public function client_id() {
+		$client_id = trim( (string) $this->get( 'client_id' ) );
+
+		return '' !== $client_id ? $client_id : null;
+	}
+
+	/**
 	 * Whether the site owner opted in to decision events. Off by default, and
 	 * off for settings stored before the option existed.
 	 *
@@ -182,6 +195,7 @@ class Settings {
 	public function guard_config() {
 		$config = array(
 			'api_key'    => $this->api_key(),
+			'client_id'  => $this->client_id(),
 			'block_on'   => $this->block_on(),
 			'review_on'  => $this->review_on(),
 			'fail_open'  => (bool) $this->get( 'fail_open' ),
@@ -222,6 +236,8 @@ class Settings {
 		$clean['api_key']  = self::text_field( $raw, 'api_key' );
 		$clean['site_key'] = self::text_field( $raw, 'site_key' );
 
+		$clean['client_id'] = $this->clean_client_id( $raw );
+
 		// Checkboxes: absent means unchecked.
 		$clean['send_events'] = ! empty( $raw['send_events'] );
 		$clean['fail_open']   = ! empty( $raw['fail_open'] );
@@ -255,6 +271,28 @@ class Settings {
 		$this->settings = null;
 
 		return $clean;
+	}
+
+	/**
+	 * The submitted client ID. Something that is no client ID keeps the saved
+	 * one: dropping it would book the site on the agency's own account.
+	 *
+	 * @param array $raw Raw submitted settings.
+	 * @return string '' for none.
+	 */
+	private function clean_client_id( array $raw ) {
+		$client_id = self::text_field( $raw, 'client_id' );
+		if ( '' === $client_id || 1 === preg_match( self::CLIENT_ID_PATTERN, $client_id ) ) {
+			return $client_id;
+		}
+
+		add_settings_error(
+			self::OPTION,
+			'client_id',
+			__( 'The client ID was not changed: it is a number, without spaces or other characters.', 'hostsherlock-email-guard' )
+		);
+
+		return (string) $this->client_id();
 	}
 
 	/**
