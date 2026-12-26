@@ -116,6 +116,63 @@ final class GuardServiceTest extends TestCase {
 		$this->assertSame( $expected, $decision->message() );
 	}
 
+	/**
+	 * @return array<string, array{0: array}>
+	 */
+	public static function keySettings(): array {
+		return array(
+			'without a key' => array( array() ),
+			'with a key'    => array( array( 'api_key' => 'k' ) ),
+		);
+	}
+
+	/**
+	 * Against the bundled list, not the fixture: gmial.com has to be on it.
+	 *
+	 * @dataProvider keySettings
+	 */
+	public function testProviderTypoOnTheBundledListIsSuggestedWithoutAnApiCall( array $stored ): void {
+		update_option( Settings::OPTION, $stored );
+		$settings  = new Settings();
+		$transport = MockTransport::responding_with( array( 'result' => 'valid' ) );
+		$service   = new GuardService( $settings, null, new Guard( $settings->guard_config(), $transport ) );
+		$calls     = $this->record_decision_actions();
+		$default   = "This email address can't receive mail. Check it for typos.";
+
+		$typo = $service->check( "o'brien@gmial.com", 'woocommerce' );
+		$this->assertTrue( $typo->is_denied() );
+		$this->assertSame( $default . ' Did you mean o&#039;brien@gmail.com?', $typo->message() );
+		$this->assertSame( $default, $service->check( 'jane@mailinator.com', 'woocommerce' )->message() );
+		// Blocked for its syntax: another domain would not make it valid.
+		$this->assertSame( $default, $service->check( 'jane..doe@gmial.com', 'woocommerce' )->message() );
+		$this->assertSame( 0, $transport->calls );
+
+		// The decision is that of any domain on the list and names what was typed.
+		$expected = array(
+			'action'   => 'deny',
+			'verdict'  => 'disposable',
+			'reasons'  => array( 'disposable_provider' ),
+			'degraded' => false,
+			'domain'   => 'gmial.com',
+		);
+		$this->assertSame( $expected, $calls[0][0] );
+		$this->assertSame( array_merge( $expected, array( 'domain' => 'mailinator.com' ) ), $calls[1][0] );
+		$entries = array_column( ( new DecisionLog( new Settings() ) )->entries(), null, 'domain' );
+		$this->assertSame( array( 'disposable_provider' ), $entries['gmial.com']['reasons'] );
+		$this->assertArrayNotHasKey( 'gmail.com', $entries );
+	}
+
+	public function testAnApiAnswerWithoutSuggestionIsNotSupplemented(): void {
+		$service = $this->service( array( 'api_key' => 'k' ), MockTransport::responding_with( array( 'result' => 'disposable', 'suggested_correction' => null ) ) );
+
+		// The fixture list does not hold it, so the API decides.
+		$decision = $service->check( 'jane@gmial.com', 'woocommerce' );
+
+		$this->assertTrue( $decision->is_denied() );
+		$this->assertTrue( $decision->result->api_called );
+		$this->assertStringNotContainsString( 'Did you mean', $decision->message() );
+	}
+
 	public function testTheMessageFilterSeesTheSuggestion(): void {
 		$service = $this->service( array( 'api_key' => 'k' ), MockTransport::responding_with( array( 'result' => 'invalid', 'suggested_correction' => 'jane@gmail.com' ) ) );
 		$seen    = array();

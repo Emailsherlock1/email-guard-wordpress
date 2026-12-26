@@ -19,6 +19,7 @@ Blocks disposable and undeliverable emails in comments, signup, WooCommerce, Con
 * a strict syntax profile made for form input (quoted local parts and address literals are legal in mail headers, but nobody types them into your signup form)
 * reserved domains that can never receive mail (`.test`, `.invalid`, `example.com`, and friends, per RFC 2606 and RFC 6761)
 * a bundled snapshot of 119,000+ disposable-mail domains
+* a typo suggestion in the message when that list blocks a mistyped provider such as `gmial.com` ("Did you mean jane@gmail.com?")
 
 The bundled list is built from [disposable/disposable-email-domains](https://github.com/disposable/disposable-email-domains) (MIT License, full notice in `data/LICENSE`) plus domains HostSherlock detected itself.
 
@@ -28,7 +29,7 @@ The bundled list is built from [disposable/disposable-email-domains](https://git
 * the current disposable list instead of the bundled snapshot
 * detection of role addresses, catch-all domains, and relay or forwarding services (Apple Hide My Email, SimpleLogin)
 * detection of domains on the HostSherlock blocklist, parked domains, and free mail providers (Gmail, web.de)
-* a typo suggestion in the message when the API blocks a mistyped address ("Did you mean jane@gmail.com?")
+* a typo suggestion for mistyped addresses the API blocks, too
 * a dashboard showing what the guard blocked on your site, if you turn on decision events
 * the "Your domain" tab: DMARC setup for the domain your site runs on, with the DNS record to publish, the next steps, and the latest changes to the domain
 
