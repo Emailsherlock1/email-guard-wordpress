@@ -31,6 +31,9 @@ class Reporter {
 	/** @var string|null */
 	private $property_key;
 
+	/** @var string|null */
+	private $client_id;
+
 	/** @var string */
 	private $base_url;
 
@@ -49,10 +52,12 @@ class Reporter {
 	 * @param string                  $base_url     API base URL.
 	 * @param int                     $timeout_ms   Time budget for the flush call.
 	 * @param TransportInterface|null $transport    HTTP transport; defaults to a non-blocking WpTransport.
+	 * @param string|null             $client_id    Client account a provider key works in, optional.
 	 */
-	public function __construct( $api_key, $property_key = null, $base_url = Guard::DEFAULT_BASE_URL, $timeout_ms = 800, $transport = null ) {
+	public function __construct( $api_key, $property_key = null, $base_url = Guard::DEFAULT_BASE_URL, $timeout_ms = 800, $transport = null, $client_id = null ) {
 		$this->api_key      = ( is_string( $api_key ) && '' !== $api_key ) ? $api_key : null;
 		$this->property_key = ( is_string( $property_key ) && '' !== $property_key ) ? $property_key : null;
+		$this->client_id    = $client_id;
 		$this->base_url     = $base_url;
 		$this->timeout_ms   = $timeout_ms;
 		$this->transport    = null !== $transport ? $transport : new \HostSherlock\EmailGuardWp\WpTransport( false );
@@ -107,11 +112,7 @@ class Reporter {
 		try {
 			$this->transport->post(
 				rtrim( $this->base_url, '/' ) . '/v1/guard/events',
-				array(
-					'X-API-Key'    => (string) $this->api_key,
-					'Content-Type' => 'application/json',
-					'Accept'       => 'application/json',
-				),
+				RequestHeaders::build_json( $this->api_key, $this->client_id ),
 				(string) wp_json_encode( array( 'events' => $events ) ),
 				$this->timeout_ms
 			);

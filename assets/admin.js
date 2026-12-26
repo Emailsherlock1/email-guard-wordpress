@@ -50,6 +50,7 @@
 			var config = window.hostsherlockEmailGuard;
 			var apiKey = document.getElementById( 'hostsherlock-email-guard-api-key' );
 			var siteKey = document.getElementById( 'hostsherlock-email-guard-site-key' );
+			var clientId = document.getElementById( 'hostsherlock-email-guard-client-id' );
 
 			button.disabled = true;
 			result.textContent = config.testing;
@@ -60,6 +61,7 @@
 			body.append( 'nonce', config.nonce );
 			body.append( 'api_key', apiKey ? apiKey.value : '' );
 			body.append( 'site_key', siteKey ? siteKey.value : '' );
+			body.append( 'client_id', clientId ? clientId.value : '' );
 
 			fetch( config.ajaxUrl, {
 				method: 'POST',
