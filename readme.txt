@@ -4,7 +4,7 @@ Tags: email validation, disposable email, spam, comments, registration
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.6.0
+Stable tag: 0.6.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -175,6 +175,9 @@ Check the decision log under Settings > Email Guard. Each decision lists its rea
 4. The decision log. It stores the domain, never the address.
 
 == Changelog ==
+
+= 0.6.1 =
+* The typo suggestion at a blocked field, for example "Did you mean jane@gmail.com?", now also works without an API key, for mistyped addresses on the bundled list such as `gmial.com`.
 
 = 0.6.0 =
 * New: the "Your domain" tab starts DMARC monitoring for the domain of your site, shows the DNS record to publish and lists the latest changes. Needs an API key that may monitor domains.
