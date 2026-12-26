@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- The typo suggestion at a blocked field now also works without an API call:
+  when the bundled disposable list blocks a domain one typing slip away from a
+  large mail provider (gmial.com, hotmial.com), the plugin finds the provider
+  itself. This works without a key and sends no request.
+
 ## 0.6.0
 
 - New setting "Client ID" for agencies: with a key of a provider account, every
@@ -28,13 +35,11 @@
   another domain.
 - A blocked address shows the typo suggestion of the verify API in the message
   at the field ("Did you mean jane@gmail.com?"), after your own message too.
-  The decision, the log and the decision events are unchanged. The filter
+  The decision, the log and the decision events are unchanged. Addresses the
+  local checks block (syntax, reserved domains, the bundled disposable list)
+  never reach the API and get no suggestion. The filter
   `hostsherlock_email_guard_denied_message` receives the message with the
   suggestion, the suggested address HTML-escaped.
-- The same suggestion without an API call: when the bundled disposable list
-  blocks a domain one typing slip away from a large mail provider (gmial.com,
-  hotmial.com), the plugin finds the provider itself. This works without a
-  key and sends no request.
 
 ## 0.5.0
 
