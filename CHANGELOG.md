@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- The typo suggestion at a blocked field now also works without an API call:
+  when the bundled disposable list blocks a domain one typing slip away from a
+  large mail provider (gmial.com, hotmial.com), the plugin finds the provider
+  itself. This works without a key and sends no request.
+
 ## 0.6.0
 
 - New setting "Client ID" for agencies: with a key of a provider account, every

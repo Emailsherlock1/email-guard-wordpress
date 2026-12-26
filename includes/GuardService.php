@@ -11,6 +11,7 @@ use HostSherlock\EmailGuardWp\Guard\Guard;
 use HostSherlock\EmailGuardWp\Guard\Reporter;
 use HostSherlock\EmailGuardWp\Guard\Result;
 use HostSherlock\EmailGuardWp\Guard\Signal;
+use HostSherlock\EmailGuardWp\Guard\Verdict;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -105,15 +106,15 @@ class GuardService {
 			/**
 			 * Filter the visitor-facing message for a denied address.
 			 *
-			 * @param string                                $message Message from settings, followed by the API's
-			 *                                                       typo suggestion when it sent one. The suggested
+			 * @param string                                $message Message from settings, followed by a typo
+			 *                                                       suggestion when there is one. The suggested
 			 *                                                       address is HTML-escaped.
 			 * @param \HostSherlock\EmailGuardWp\Guard\Result $result  The guard decision.
 			 * @param string                                $form_id Adapter id.
 			 */
 			$message = apply_filters(
 				'hostsherlock_email_guard_denied_message',
-				$this->with_suggestion( $this->settings->blocked_message( $this->denied_for_free_email_only( $result ) ), $result ),
+				$this->with_suggestion( $this->settings->blocked_message( $this->denied_for_free_email_only( $result ) ), $result, $email ),
 				$result,
 				$form_id
 			);
@@ -123,20 +124,17 @@ class GuardService {
 	}
 
 	/**
-	 * Append the API's "did you mean" address to the message. It is read here,
-	 * not in the guard, so it is no input of the decision.
-	 *
-	 * Only an address the API checked can have one: a local verdict (syntax,
-	 * reserved domain, bundled disposable list) makes no API call, and of a
-	 * degraded answer no other field counts (spec 5.2).
+	 * Append a "did you mean" address to the message. It is looked up here, not
+	 * in the guard, so it is no input of the decision.
 	 *
 	 * @param string $message Message for the denied address.
 	 * @param Result $result  A denied result.
+	 * @param string $email   The denied address.
 	 * @return string
 	 */
-	private function with_suggestion( $message, Result $result ) {
-		$suggestion = isset( $result->api_response['suggested_correction'] ) ? $result->api_response['suggested_correction'] : null;
-		if ( $result->degraded || ! is_string( $suggestion ) || '' === trim( $suggestion ) ) {
+	private function with_suggestion( $message, Result $result, $email ) {
+		$suggestion = $this->suggestion( $result, $email );
+		if ( null === $suggestion ) {
 			return $message;
 		}
 
@@ -144,8 +142,33 @@ class GuardService {
 		return $message . ' ' . sprintf(
 			/* translators: %s: suggested email address, for example jane@gmail.com. */
 			__( 'Did you mean %s?', 'hostsherlock-email-guard' ),
-			esc_html( trim( $suggestion ) )
+			esc_html( $suggestion )
 		);
+	}
+
+	/**
+	 * The address the visitor probably meant.
+	 *
+	 * Where the API was asked, only its answer counts, also when it suggests
+	 * nothing; of a degraded answer no other field counts (spec 5.2). Without
+	 * an API call only the bundled disposable list is a case for a suggestion:
+	 * it holds typos of large providers.
+	 *
+	 * @param Result $result A denied result.
+	 * @param string $email  The denied address.
+	 * @return string|null
+	 */
+	private function suggestion( Result $result, $email ) {
+		if ( ! $result->api_called ) {
+			return Verdict::DISPOSABLE === $result->verdict ? ProviderTypo::correct_address( $email ) : null;
+		}
+
+		$suggestion = isset( $result->api_response['suggested_correction'] ) ? $result->api_response['suggested_correction'] : null;
+		if ( $result->degraded || ! is_string( $suggestion ) || '' === trim( $suggestion ) ) {
+			return null;
+		}
+
+		return trim( $suggestion );
 	}
 
 	/**
