@@ -20,7 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class Guard {
 
-	const VERSION      = '0.6.0';
+	const VERSION      = '0.6.1';
 	const SPEC_VERSION = '1.8.0';
 
 	/** API host every remote call goes to unless the base_url filter changes it. */

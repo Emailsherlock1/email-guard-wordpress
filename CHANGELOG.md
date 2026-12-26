@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.1
 
 - The typo suggestion at a blocked field now also works without an API call:
   when the bundled disposable list blocks a domain one typing slip away from a
