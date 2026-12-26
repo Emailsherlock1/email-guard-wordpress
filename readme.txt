@@ -4,7 +4,7 @@ Tags: email validation, disposable email, spam, comments, registration
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.5.0
+Stable tag: 0.6.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -175,6 +175,12 @@ Check the decision log under Settings > Email Guard. Each decision lists its rea
 4. The decision log. It stores the domain, never the address.
 
 == Changelog ==
+
+= 0.6.0 =
+* New: the "Your domain" tab starts DMARC monitoring for the domain of your site, shows the DNS record to publish and lists the latest changes. Needs an API key that may monitor domains.
+* New: a blocked address with a typo shows the suggested spelling at the field, for example "Did you mean jane@gmail.com?". Needs an API key.
+* New: agencies can run all client sites with one key. The "Client ID" setting books each site on its client.
+* The connection test tells a rejected client ID from a rejected key.
 
 = 0.5.0 =
 * New: addresses at domains on the HostSherlock blocklist are blocked by default. Needs an API key.
