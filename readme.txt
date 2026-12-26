@@ -28,6 +28,7 @@ The bundled list is built from [disposable/disposable-email-domains](https://git
 * the current disposable list instead of the bundled snapshot
 * detection of role addresses, catch-all domains, and relay or forwarding services (Apple Hide My Email, SimpleLogin)
 * detection of domains on the HostSherlock blocklist, parked domains, and free mail providers (Gmail, web.de)
+* a typo suggestion in the message when the API blocks a mistyped address ("Did you mean jane@gmail.com?")
 * a dashboard showing what the guard blocked on your site, if you turn on decision events
 
 **Protected forms**
