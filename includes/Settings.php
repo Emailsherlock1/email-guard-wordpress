@@ -31,9 +31,11 @@ class Settings {
 
 	/**
 	 * Decision tokens you can act on: verdicts (minus `valid`, which is
-	 * always allowed) plus the signals (spec 6.5).
+	 * always allowed) plus the signals (spec 6.5). One action per token for
+	 * the whole site; Signal::FREE_EMAIL is missing here because it is set per
+	 * form (free_email_action()).
 	 */
-	const POLICY_TOKENS = array( 'invalid', 'disposable', 'role', 'catch_all', 'unknown', Signal::RELAY, Signal::SPAM_TRAP );
+	const POLICY_TOKENS = array( 'invalid', 'disposable', 'role', 'catch_all', 'unknown', Signal::RELAY, Signal::SPAM_TRAP, Signal::BLOCKED_DOMAIN, Signal::PARKED );
 
 	/** What a client ID looks like: the number of a client account. */
 	const CLIENT_ID_PATTERN = '/^[1-9][0-9]{0,9}$/D';
@@ -45,36 +47,43 @@ class Settings {
 	 * @return array Default settings.
 	 */
 	public static function defaults() {
+		$forms = array(
+			'comments'         => true,
+			'registration'     => true,
+			'woocommerce'      => true,
+			'contact_form_7'   => true,
+			'wpforms'          => true,
+			'gravity_forms'    => true,
+			'elementor_forms'  => true,
+			'fluent_forms'     => true,
+			'ninja_forms'      => true,
+			'formidable_forms' => true,
+		);
+
 		return array(
-			'api_key'         => '',
-			'site_key'        => '',
-			'client_id'       => '',
-			'send_events'     => false,
-			'fail_open'       => true,
-			'verdict_actions' => array(
-				'invalid'    => self::ACTION_BLOCK,
-				'disposable' => self::ACTION_BLOCK,
-				'role'       => self::ACTION_ALLOW,
-				'catch_all'  => self::ACTION_ALLOW,
-				'unknown'    => self::ACTION_ALLOW,
-				'relay'      => self::ACTION_FLAG,
-				'spam_trap'  => self::ACTION_FLAG,
+			'api_key'            => '',
+			'site_key'           => '',
+			'client_id'          => '',
+			'send_events'        => false,
+			'fail_open'          => true,
+			'verdict_actions'    => array(
+				'invalid'        => self::ACTION_BLOCK,
+				'disposable'     => self::ACTION_BLOCK,
+				'role'           => self::ACTION_ALLOW,
+				'catch_all'      => self::ACTION_ALLOW,
+				'unknown'        => self::ACTION_ALLOW,
+				'relay'          => self::ACTION_FLAG,
+				'spam_trap'      => self::ACTION_FLAG,
+				'blocked_domain' => self::ACTION_BLOCK,
+				'parked'         => self::ACTION_FLAG,
 			),
-			'forms'           => array(
-				'comments'         => true,
-				'registration'     => true,
-				'woocommerce'      => true,
-				'contact_form_7'   => true,
-				'wpforms'          => true,
-				'gravity_forms'    => true,
-				'elementor_forms'  => true,
-				'fluent_forms'     => true,
-				'ninja_forms'      => true,
-				'formidable_forms' => true,
-			),
-			'blocked_message' => '',
-			'log_enabled'     => true,
-			'log_size'        => 20,
+			'forms'              => $forms,
+			// Free mail providers, one action per form. Off everywhere: most
+			// private visitors use one, only a business form may object.
+			'free_email_actions' => array_fill_keys( array_keys( $forms ), self::ACTION_ALLOW ),
+			'blocked_message'    => '',
+			'log_enabled'        => true,
+			'log_size'           => 20,
 		);
 	}
 
@@ -90,7 +99,7 @@ class Settings {
 			}
 			$merged = array_merge( $defaults, $stored );
 			// Nested maps merge key-wise so a partial save keeps defaults.
-			foreach ( array( 'verdict_actions', 'forms' ) as $map ) {
+			foreach ( array( 'verdict_actions', 'forms', 'free_email_actions' ) as $map ) {
 				$merged[ $map ] = array_merge(
 					$defaults[ $map ],
 					isset( $stored[ $map ] ) && is_array( $stored[ $map ] ) ? $stored[ $map ] : array()
@@ -162,19 +171,33 @@ class Settings {
 	/**
 	 * Tokens whose configured action is "block" (spec block_on).
 	 *
+	 * @param string|null $form_id Adapter id, to include what is set per form.
 	 * @return string[]
 	 */
-	public function block_on() {
-		return $this->tokens_with_action( self::ACTION_BLOCK );
+	public function block_on( $form_id = null ) {
+		return $this->tokens_with_action( self::ACTION_BLOCK, $form_id );
 	}
 
 	/**
 	 * Tokens whose configured action is "flag" (spec review_on).
 	 *
+	 * @param string|null $form_id Adapter id, to include what is set per form.
 	 * @return string[]
 	 */
-	public function review_on() {
-		return $this->tokens_with_action( self::ACTION_FLAG );
+	public function review_on( $form_id = null ) {
+		return $this->tokens_with_action( self::ACTION_FLAG, $form_id );
+	}
+
+	/**
+	 * What one form does with an address at a free mail provider.
+	 *
+	 * @param string $form_id Adapter id.
+	 * @return string One of the ACTION_* constants; allow for a form without a setting.
+	 */
+	public function free_email_action( $form_id ) {
+		$actions = $this->get( 'free_email_actions' );
+
+		return isset( $actions[ $form_id ] ) ? $actions[ $form_id ] : self::ACTION_ALLOW;
 	}
 
 	/**
@@ -188,7 +211,8 @@ class Settings {
 	}
 
 	/**
-	 * Guard engine config derived from these settings (spec section 6.3).
+	 * Guard engine config derived from these settings (spec section 6.3), with
+	 * the site-wide policy. GuardService puts the per-form policy on top.
 	 *
 	 * @return array
 	 */
@@ -209,12 +233,17 @@ class Settings {
 	/**
 	 * The message a visitor sees on a blocked submission.
 	 *
-	 * @return string
+	 * @param bool $free_email_only Whether the address was blocked only for being at a free mail provider.
+	 * @return string The site owner's own message, or the default for the case.
 	 */
-	public function blocked_message() {
+	public function blocked_message( $free_email_only = false ) {
 		$custom = trim( (string) $this->get( 'blocked_message' ) );
 		if ( '' !== $custom ) {
 			return $custom;
+		}
+
+		if ( $free_email_only ) {
+			return __( 'Use your business email address for this form.', 'hostsherlock-email-guard' );
 		}
 
 		return __( 'This email address can\'t receive mail. Check it for typos.', 'hostsherlock-email-guard' );
@@ -244,16 +273,8 @@ class Settings {
 		$clean['log_enabled'] = ! empty( $raw['log_enabled'] );
 
 		// Every action is checked against a fixed allow-list; anything else falls back to the default.
-		$raw_actions              = isset( $raw['verdict_actions'] ) && is_array( $raw['verdict_actions'] ) ? $raw['verdict_actions'] : array();
-		$clean['verdict_actions'] = array();
-		$allowed_actions          = array( self::ACTION_BLOCK, self::ACTION_FLAG, self::ACTION_ALLOW );
-		foreach ( self::POLICY_TOKENS as $token ) {
-			$action = isset( $raw_actions[ $token ] ) && is_string( $raw_actions[ $token ] ) ? sanitize_key( $raw_actions[ $token ] ) : '';
-			if ( ! in_array( $action, $allowed_actions, true ) ) {
-				$action = $defaults['verdict_actions'][ $token ];
-			}
-			$clean['verdict_actions'][ $token ] = $action;
-		}
+		$clean['verdict_actions']    = self::action_map( $raw, 'verdict_actions', $defaults['verdict_actions'] );
+		$clean['free_email_actions'] = self::action_map( $raw, 'free_email_actions', $defaults['free_email_actions'] );
 
 		// Only the known form ids survive, each as a boolean.
 		$raw_forms      = isset( $raw['forms'] ) && is_array( $raw['forms'] ) ? $raw['forms'] : array();
@@ -296,6 +317,26 @@ class Settings {
 	}
 
 	/**
+	 * One submitted map of actions, reduced to the known keys.
+	 *
+	 * @param array  $raw      Raw submitted settings.
+	 * @param string $key      Field name.
+	 * @param array  $defaults Known keys => default action.
+	 * @return array
+	 */
+	private static function action_map( array $raw, $key, array $defaults ) {
+		$submitted = isset( $raw[ $key ] ) && is_array( $raw[ $key ] ) ? $raw[ $key ] : array();
+		$allowed   = array( self::ACTION_BLOCK, self::ACTION_FLAG, self::ACTION_ALLOW );
+		$clean     = array();
+		foreach ( $defaults as $name => $default ) {
+			$action         = isset( $submitted[ $name ] ) && is_string( $submitted[ $name ] ) ? sanitize_key( $submitted[ $name ] ) : '';
+			$clean[ $name ] = in_array( $action, $allowed, true ) ? $action : $default;
+		}
+
+		return $clean;
+	}
+
+	/**
 	 * One submitted text field through sanitize_text_field(); a missing or
 	 * non-string value (an array smuggled into the field) becomes ''.
 	 *
@@ -308,16 +349,20 @@ class Settings {
 	}
 
 	/**
-	 * @param string $action One of the ACTION_* constants.
+	 * @param string      $action  One of the ACTION_* constants.
+	 * @param string|null $form_id Adapter id, or null for the site-wide tokens only.
 	 * @return string[] Policy tokens configured to that action.
 	 */
-	private function tokens_with_action( $action ) {
+	private function tokens_with_action( $action, $form_id ) {
 		$actions = $this->get( 'verdict_actions' );
 		$tokens  = array();
 		foreach ( self::POLICY_TOKENS as $token ) {
 			if ( isset( $actions[ $token ] ) && $actions[ $token ] === $action ) {
 				$tokens[] = $token;
 			}
+		}
+		if ( null !== $form_id && $this->free_email_action( $form_id ) === $action ) {
+			$tokens[] = Signal::FREE_EMAIL;
 		}
 
 		return $tokens;

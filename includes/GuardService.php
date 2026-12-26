@@ -10,6 +10,7 @@ namespace HostSherlock\EmailGuardWp;
 use HostSherlock\EmailGuardWp\Guard\Guard;
 use HostSherlock\EmailGuardWp\Guard\Reporter;
 use HostSherlock\EmailGuardWp\Guard\Result;
+use HostSherlock\EmailGuardWp\Guard\Signal;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -41,7 +42,8 @@ class GuardService {
 	private $reporter;
 
 	/**
-	 * Guard results of this request, keyed by the trimmed address.
+	 * Guard results of this request, keyed by the form's free-mail action and
+	 * the trimmed address.
 	 *
 	 * @var array<string, Result>
 	 */
@@ -79,12 +81,15 @@ class GuardService {
 
 		// One address, one API call and one logged decision per request:
 		// WooCommerce checkout with account creation checks the same address
-		// on two hooks.
-		if ( isset( $this->results[ $email ] ) ) {
-			$result = $this->results[ $email ];
+		// on two hooks. Free mail is the one token set per form, so two forms
+		// share a result only when they treat it alike.
+		$key = $this->settings->free_email_action( $form_id ) . ':' . $email;
+		if ( isset( $this->results[ $key ] ) ) {
+			$result = $this->results[ $key ];
 		} else {
-			$result                  = $this->guard()->check( $email );
-			$this->results[ $email ] = $result;
+			$guard                 = $this->guard()->with_policy( $this->settings->block_on( $form_id ), $this->settings->review_on( $form_id ) );
+			$result                = $guard->check( $email );
+			$this->results[ $key ] = $result;
 
 			$this->log->add( $form_id, $result );
 			$this->key_status->record_check( $result );
@@ -100,19 +105,61 @@ class GuardService {
 			/**
 			 * Filter the visitor-facing message for a denied address.
 			 *
-			 * @param string                                $message Message from settings.
+			 * @param string                                $message Message from settings, followed by the API's
+			 *                                                       typo suggestion when it sent one. The suggested
+			 *                                                       address is HTML-escaped.
 			 * @param \HostSherlock\EmailGuardWp\Guard\Result $result  The guard decision.
 			 * @param string                                $form_id Adapter id.
 			 */
 			$message = apply_filters(
 				'hostsherlock_email_guard_denied_message',
-				$this->settings->blocked_message(),
+				$this->with_suggestion( $this->settings->blocked_message( $this->denied_for_free_email_only( $result ) ), $result ),
 				$result,
 				$form_id
 			);
 		}
 
 		return new Decision( $result, $denied, $flagged, $message );
+	}
+
+	/**
+	 * Append the API's "did you mean" address to the message. It is read here,
+	 * not in the guard, so it is no input of the decision.
+	 *
+	 * Only an address the API checked can have one: a local verdict (syntax,
+	 * reserved domain, bundled disposable list) makes no API call, and of a
+	 * degraded answer no other field counts (spec 5.2).
+	 *
+	 * @param string $message Message for the denied address.
+	 * @param Result $result  A denied result.
+	 * @return string
+	 */
+	private function with_suggestion( $message, Result $result ) {
+		$suggestion = isset( $result->api_response['suggested_correction'] ) ? $result->api_response['suggested_correction'] : null;
+		if ( $result->degraded || ! is_string( $suggestion ) || '' === trim( $suggestion ) ) {
+			return $message;
+		}
+
+		// Escaped here because several form plugins print the message as HTML.
+		return $message . ' ' . sprintf(
+			/* translators: %s: suggested email address, for example jane@gmail.com. */
+			__( 'Did you mean %s?', 'hostsherlock-email-guard' ),
+			esc_html( trim( $suggestion ) )
+		);
+	}
+
+	/**
+	 * Whether the free mail setting of the form is all that denied the address.
+	 * Its mailbox works then, so "can't receive mail" would be wrong.
+	 *
+	 * @param Result $result A denied result.
+	 * @return bool
+	 */
+	private function denied_for_free_email_only( Result $result ) {
+		$found = array_merge( array( $result->verdict ), $result->reasons );
+
+		return in_array( Signal::FREE_EMAIL, $found, true )
+			&& array() === array_intersect( $this->settings->block_on(), $found );
 	}
 
 	/**
@@ -139,7 +186,9 @@ class GuardService {
 		try {
 			/**
 			 * Fires after each guard decision, once per checked address and
-			 * request: allow, review (flagged) and deny alike.
+			 * request: allow, review (flagged) and deny alike. Two forms that
+			 * check the same address in one request and treat free mail
+			 * differently each get their own decision, and their own call.
 			 *
 			 * The address is not passed, only its domain: the part before the
 			 * @ is personal data. A listener that needs it reads it from the

@@ -17,8 +17,8 @@ final class SettingsTest extends TestCase {
 	public function testDefaultPolicyMatchesSpecDefaultsPlusSignalsFlagged(): void {
 		$settings = new Settings();
 
-		$this->assertSame( array( 'invalid', 'disposable' ), $settings->block_on() );
-		$this->assertSame( array( 'relay', 'spam_trap' ), $settings->review_on() );
+		$this->assertSame( array( 'invalid', 'disposable', 'blocked_domain' ), $settings->block_on() );
+		$this->assertSame( array( 'relay', 'spam_trap', 'parked' ), $settings->review_on() );
 		$this->assertTrue( (bool) $settings->get( 'fail_open' ) );
 		$this->assertNull( $settings->api_key() );
 		$this->assertNull( $settings->site_key() );
@@ -47,7 +47,7 @@ final class SettingsTest extends TestCase {
 		$this->assertSame( 'key-1', $settings->api_key() );
 		$this->assertSame( 'site-1', $settings->site_key() );
 		// Partial verdict_actions keeps defaults for the untouched tokens.
-		$this->assertSame( array( 'invalid', 'disposable', 'role' ), $settings->block_on() );
+		$this->assertSame( array( 'invalid', 'disposable', 'role', 'blocked_domain' ), $settings->block_on() );
 		$this->assertFalse( $settings->form_enabled( 'comments' ) );
 		$this->assertTrue( $settings->form_enabled( 'registration' ) );
 	}
@@ -56,11 +56,57 @@ final class SettingsTest extends TestCase {
 		update_option( Settings::OPTION, array( 'verdict_actions' => array( 'spam_trap' => 'block' ) ) );
 		$settings = new Settings();
 
-		$this->assertSame( array( 'invalid', 'disposable', 'spam_trap' ), $settings->block_on() );
-		$this->assertSame( array( 'relay' ), $settings->review_on() );
+		$this->assertSame( array( 'invalid', 'disposable', 'spam_trap', 'blocked_domain' ), $settings->block_on() );
+		$this->assertSame( array( 'relay', 'parked' ), $settings->review_on() );
 
 		$clean = $settings->sanitize( array( 'verdict_actions' => array( 'spam_trap' => 'allow' ) ) );
 		$this->assertSame( 'allow', $clean['verdict_actions']['spam_trap'] );
+	}
+
+	public function testFreeEmailIsOffOnEveryFormByDefault(): void {
+		$settings = new Settings();
+		foreach ( array_keys( Settings::defaults()['forms'] ) as $form_id ) {
+			$this->assertSame( 'allow', $settings->free_email_action( $form_id ), $form_id );
+			$this->assertNotContains( 'free_email', $settings->block_on( $form_id ), $form_id );
+			$this->assertNotContains( 'free_email', $settings->review_on( $form_id ), $form_id );
+		}
+		$this->assertSame( 'allow', $settings->free_email_action( 'custom_adapter' ) );
+	}
+
+	public function testFreeEmailActsOnlyOnTheFormItIsSetFor(): void {
+		update_option(
+			Settings::OPTION,
+			array(
+				'free_email_actions' => array(
+					'contact_form_7' => 'block',
+					'wpforms'        => 'flag',
+				),
+			)
+		);
+		$settings = new Settings();
+
+		$this->assertContains( 'free_email', $settings->block_on( 'contact_form_7' ) );
+		$this->assertContains( 'free_email', $settings->review_on( 'wpforms' ) );
+		$this->assertNotContains( 'free_email', $settings->block_on( 'comments' ) );
+		$this->assertNotContains( 'free_email', $settings->review_on( 'comments' ) );
+		// The site-wide policy never carries it.
+		$this->assertNotContains( 'free_email', $settings->guard_config()['block_on'] );
+	}
+
+	public function testSanitizeKeepsKnownFormsAndActionsOfFreeEmail(): void {
+		$clean = ( new Settings() )->sanitize(
+			array(
+				'free_email_actions' => array(
+					'contact_form_7' => 'block',
+					'wpforms'        => 'bogus-action',
+					'nonexistent'    => 'block',
+				),
+			)
+		);
+
+		$this->assertSame( 'block', $clean['free_email_actions']['contact_form_7'] );
+		$this->assertSame( 'allow', $clean['free_email_actions']['wpforms'] );
+		$this->assertSame( array_keys( Settings::defaults()['forms'] ), array_keys( $clean['free_email_actions'] ) );
 	}
 
 	public function testGuardConfigShape(): void {
@@ -69,8 +115,8 @@ final class SettingsTest extends TestCase {
 
 		$this->assertSame( 'k', $config['api_key'] );
 		$this->assertFalse( $config['fail_open'] );
-		$this->assertSame( array( 'invalid', 'disposable' ), $config['block_on'] );
-		$this->assertSame( array( 'relay', 'spam_trap' ), $config['review_on'] );
+		$this->assertSame( array( 'invalid', 'disposable', 'blocked_domain' ), $config['block_on'] );
+		$this->assertSame( array( 'relay', 'spam_trap', 'parked' ), $config['review_on'] );
 		$this->assertSame( 800, $config['timeout_ms'] );
 		$this->assertSame( 'https://api.hostsherlock.com', $config['base_url'] );
 	}

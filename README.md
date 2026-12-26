@@ -9,10 +9,11 @@ every disposable address. This plugin ports
 to the WordPress runtime (PHP 7.4+, WP HTTP API, no composer at runtime):
 syntax profile, reserved TLDs, 119k+ disposable domains, all checked locally
 with zero latency. A [HostSherlock API key](https://www.hostsherlock.com/api/docs)
-adds live MX, SMTP probe, a fresh disposable list, relay and spam-trap
-detection, and the guard dashboard.
+adds live MX, SMTP probe, a fresh disposable list, the signals for relay
+services, spam traps, blocklisted domains, free mail providers and parked
+domains, and the guard dashboard.
 
-Implements email-guard-spec **1.7.0** and passes the full conformance vector
+Implements email-guard-spec **1.8.0** and passes the full conformance vector
 set (vendored under `tests/vectors/`).
 
 ## Protected forms
@@ -37,11 +38,17 @@ via the `hostsherlock_email_guard_adapters` filter.
 ## Policy is yours
 
 Per verdict class (`invalid`, `disposable`, `role`, `catch_all`, `unknown`)
-and per signal (`relay`, `spam_trap`): **block** (reject with a message at the field),
-**flag** (pass, but hold comments for moderation and record the decision),
-or **allow**. Configured under Settings > Email Guard, mapped onto the
-spec's `block_on` / `review_on`. Defaults follow the spec (block invalid +
-disposable) plus relay and spam_trap flagged.
+and per signal (`relay`, `spam_trap`, `blocked_domain`, `parked`): **block**
+(reject with a message at the field), **flag** (pass, but hold comments for
+moderation and record the decision), or **allow**. Configured under Settings >
+Email Guard, mapped onto the spec's `block_on` / `review_on`. Defaults follow
+the spec (block invalid, disposable and blocked_domain) plus relay, spam_trap
+and parked flagged.
+
+The signal `free_email` (Gmail, web.de) is set per form, `allow` on every form
+by default: a B2B lead form can refuse free mail while the comments stay open.
+An address refused for that alone gets its own default message, since its
+mailbox works. All five signals need an API key.
 
 **Fail-open is the default on purpose.** If the API is unreachable, or
 answers `degraded: true` because the account's monthly guard quota is used
@@ -53,7 +60,8 @@ policy section.
 ## React to a decision
 
 `hostsherlock_email_guard_decision` fires once per checked address and
-request, for allowed, flagged and denied addresses alike:
+request, for allowed, flagged and denied addresses alike (twice when two forms
+check the same address in one request and treat free mail differently):
 
 ```php
 add_action( 'hostsherlock_email_guard_decision', function ( $decision, $context ) {
@@ -160,7 +168,7 @@ answers, `Admin\ApiRefusal` maps each gate to a message and a link.
 
 ```
 hostsherlock-email-guard.php          plugin header + autoloader + boot
-includes/Guard/          the ported decision engine (spec 1.7.0)
+includes/Guard/          the ported decision engine (spec 1.8.0)
 includes/Adapters/       one class per form surface
 includes/Admin/          settings screen, domain tab, ajax connection test, key notice
 data/                    bundled disposable snapshot (json) + its upstream licence

@@ -13,15 +13,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Implements email-guard-spec 1.7.0. Local checks run first and cost
+ * Implements email-guard-spec 1.8.0. Local checks run first and cost
  * nothing. Only addresses that pass them escalate to the Verify API, and
  * only when an api_key is configured. The guard fails open by default: an
  * API outage never blocks a signup.
  */
 class Guard {
 
-	const VERSION      = '0.4.0';
-	const SPEC_VERSION = '1.7.0';
+	const VERSION      = '0.5.0';
+	const SPEC_VERSION = '1.8.0';
 
 	/** API host every remote call goes to unless the base_url filter changes it. */
 	const DEFAULT_BASE_URL = 'https://api.hostsherlock.com';
@@ -29,7 +29,7 @@ class Guard {
 	const DEFAULTS = array(
 		'api_key'    => null,
 		'client_id'  => null,
-		'block_on'   => array( 'invalid', 'disposable' ),
+		'block_on'   => array( 'invalid', 'disposable', Signal::BLOCKED_DOMAIN ),
 		'review_on'  => array(),
 		'fail_open'  => true,
 		'timeout_ms' => 800,
@@ -65,6 +65,23 @@ class Guard {
 		$this->config    = array_merge( self::DEFAULTS, $config );
 		$this->transport = null !== $transport ? $transport : new \HostSherlock\EmailGuardWp\WpTransport();
 		$this->snapshot  = null !== $snapshot ? $snapshot : new DisposableSnapshot();
+	}
+
+	/**
+	 * The same guard (key, transport, snapshot) with another policy, for a
+	 * form that treats some tokens differently from the rest of the site.
+	 *
+	 * @param string[] $block_on  Tokens that deny.
+	 * @param string[] $review_on Tokens that flag.
+	 * @return Guard
+	 */
+	public function with_policy( array $block_on, array $review_on ) {
+		$guard = clone $this;
+
+		$guard->config['block_on']  = $block_on;
+		$guard->config['review_on'] = $review_on;
+
+		return $guard;
 	}
 
 	/**
@@ -178,7 +195,11 @@ class Guard {
 			$domain,
 			$signals[ Signal::SPAM_TRAP ],
 			$signal_details[ Signal::SPAM_TRAP ],
-			$payment_refusal
+			$payment_refusal,
+			$signals[ Signal::BLOCKED_DOMAIN ],
+			$signal_details[ Signal::BLOCKED_DOMAIN ],
+			$signals[ Signal::FREE_EMAIL ],
+			$signals[ Signal::PARKED ]
 		);
 	}
 
@@ -294,7 +315,8 @@ class Guard {
 	 * Reads every signal (spec 6.5) out of one API response.
 	 *
 	 * A signal is true only on a literal boolean true, so a missing field, a
-	 * null, or a truthy string never fires it. The detail field is kept only
+	 * null (`free_email: null` is a domain not classified yet), or a truthy
+	 * string never fires it. The detail field is kept only
 	 * when its signal is true and it is a non-empty string.
 	 *
 	 * @param array $response Decoded API response.
@@ -306,12 +328,32 @@ class Guard {
 		foreach ( Signal::FIELDS as $name => $fields ) {
 			list( $source_field, $detail_field ) = $fields;
 
-			$signals[ $name ] = ( isset( $response[ $source_field ] ) ? $response[ $source_field ] : null ) === true;
-			$detail           = isset( $response[ $detail_field ] ) ? $response[ $detail_field ] : null;
+			$signals[ $name ] = self::read_field( $response, $source_field ) === true;
+			$detail           = null !== $detail_field ? self::read_field( $response, $detail_field ) : null;
 			$details[ $name ] = $signals[ $name ] && is_string( $detail ) && '' !== $detail ? $detail : null;
 		}
 
 		return array( $signals, $details );
+	}
+
+	/**
+	 * One response field by its Signal::FIELDS name, where a dot reaches into
+	 * a nested object.
+	 *
+	 * @param array  $response Decoded API response.
+	 * @param string $field    Field name, for example `domain.blocked`.
+	 * @return mixed Null when any step is missing or not an object.
+	 */
+	private static function read_field( array $response, $field ) {
+		$value = $response;
+		foreach ( explode( '.', $field ) as $key ) {
+			if ( ! is_array( $value ) || ! isset( $value[ $key ] ) ) {
+				return null;
+			}
+			$value = $value[ $key ];
+		}
+
+		return $value;
 	}
 
 	/**

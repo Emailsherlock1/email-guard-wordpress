@@ -4,7 +4,7 @@ Tags: email validation, disposable email, spam, comments, registration
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.4.0
+Stable tag: 0.5.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -27,6 +27,8 @@ The bundled list is built from [disposable/disposable-email-domains](https://git
 * live MX and mailbox verification through the HostSherlock Verify API
 * the current disposable list instead of the bundled snapshot
 * detection of role addresses, catch-all domains, and relay or forwarding services (Apple Hide My Email, SimpleLogin)
+* detection of domains on the HostSherlock blocklist, parked domains, and free mail providers (Gmail, web.de)
+* a typo suggestion in the message when the API blocks a mistyped address ("Did you mean jane@gmail.com?")
 * a dashboard showing what the guard blocked on your site, if you turn on decision events
 * the "Your domain" tab: DMARC setup for the domain your site runs on, with the DNS record to publish, the next steps, and the latest changes to the domain
 
@@ -47,7 +49,9 @@ Each form has its own on/off toggle. The adapters for WooCommerce and the form p
 
 **You decide the policy**
 
-For each verdict class (invalid, disposable, role, catch-all, unverifiable) and for two signals, relay services and spam traps, you choose: block the submission, flag it, or allow it. Flagged comments go to the moderation queue; other flagged submissions pass and show up in the decision log. Defaults: invalid and disposable are blocked, relay addresses and spam traps are flagged, everything else passes.
+For each verdict class (invalid, disposable, role, catch-all, unverifiable) and for four signals, relay services, spam traps, blocklisted domains and parked domains, you choose: block the submission, flag it, or allow it. Flagged comments go to the moderation queue; other flagged submissions pass and show up in the decision log. Defaults: invalid addresses, disposable addresses and blocklisted domains are blocked, relay addresses, spam traps and parked domains are flagged, everything else passes.
+
+Free mail addresses are set per form. Every form allows them until you change it, so your lead form can ask for a business address while your comments stay open to Gmail.
 
 If the API is unreachable, or answers that your account's monthly Email Guard quota is used up, the guard degrades to its local checks and, by default, lets unverifiable submissions through. Your form never breaks because of our API.
 
@@ -170,6 +174,12 @@ Check the decision log under Settings > Email Guard. Each decision lists its rea
 4. The decision log. It stores the domain, never the address.
 
 == Changelog ==
+
+= 0.5.0 =
+* New: addresses at domains on the HostSherlock blocklist are blocked by default. Needs an API key.
+* New: addresses at parked domains are flagged by default. Needs an API key.
+* New: block, flag or allow free mail addresses per form. Off until you change it. Needs an API key.
+* New: the action `hostsherlock_email_guard_decision` runs your own code on each decision.
 
 = 0.4.0 =
 * First version in the WordPress.org plugin directory.
