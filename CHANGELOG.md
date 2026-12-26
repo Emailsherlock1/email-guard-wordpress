@@ -19,6 +19,28 @@
   removes it.
 - New filter `hostsherlock_email_guard_domain` for a site whose mail runs on
   another domain.
+- A blocked address shows the typo suggestion of the verify API in the message
+  at the field ("Did you mean jane@gmail.com?"), after your own message too.
+  The decision, the log and the decision events are unchanged. Addresses the
+  local checks block (syntax, reserved domains, the bundled disposable list)
+  never reach the API and get no suggestion. The filter
+  `hostsherlock_email_guard_denied_message` receives the message with the
+  suggestion, the suggested address HTML-escaped.
+
+## 0.5.0
+
+- Implements email-guard-spec 1.8.0: the signals `blocked_domain`,
+  `free_email` and `parked`, read from the fields `domain.blocked`,
+  `free_email` and `parked` of the verify response.
+- A domain on the HostSherlock blocklist is blocked by default. This holds for
+  sites that already have a key too: such an address passed before.
+- A parked domain is flagged by default.
+- Free mail is set per form (`free_email_actions`), one Block / Flag / Allow
+  select for each detected form under Policy. Every form starts on Allow. An
+  address refused only for being free mail gets the default message "Use your
+  business email address for this form."; a message of your own still wins.
+- One address on two forms in the same request is checked once per free mail
+  action, not once in total, so each form gets its own decision.
 - New action `hostsherlock_email_guard_decision`: fires once per checked
   address with the decision (`action`, `verdict`, `reasons`, `degraded`,
   `domain`) and the context (`adapter`, `form_id`), for allow, review and

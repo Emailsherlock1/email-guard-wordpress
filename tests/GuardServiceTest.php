@@ -85,6 +85,91 @@ final class GuardServiceTest extends TestCase {
 		$this->assertSame( 'No throwaway addresses, please. (wpforms)', $decision->message() );
 	}
 
+	/**
+	 * @return array<string, array{0: array, 1: array, 2: string}>
+	 */
+	public static function suggestions(): array {
+		$default = "This email address can't receive mail. Check it for typos.";
+		$typo    = array( 'result' => 'invalid', 'suggested_correction' => 'jane@gmail.com' );
+
+		return array(
+			'suggestion'            => array( $typo, array(), $default . ' Did you mean jane@gmail.com?' ),
+			'site owner\'s message' => array( $typo, array( 'blocked_message' => 'Check your address.' ), 'Check your address. Did you mean jane@gmail.com?' ),
+			'escaped'               => array( array( 'result' => 'invalid', 'suggested_correction' => '<b>jané</b>@gmail.com' ), array(), $default . ' Did you mean &lt;b&gt;jané&lt;/b&gt;@gmail.com?' ),
+			'field missing'         => array( array( 'result' => 'invalid' ), array(), $default ),
+			'null'                  => array( array( 'result' => 'invalid', 'suggested_correction' => null ), array(), $default ),
+			'empty'                 => array( array( 'result' => 'invalid', 'suggested_correction' => ' ' ), array(), $default ),
+			'not a string'          => array( array( 'result' => 'invalid', 'suggested_correction' => array( 'jane@gmail.com' ) ), array(), $default ),
+			'degraded answer'       => array( array( 'degraded' => true ) + $typo, array( 'fail_open' => false ), $default ),
+		);
+	}
+
+	/**
+	 * @dataProvider suggestions
+	 */
+	public function testDeniedMessageCarriesTheTypoSuggestion( array $response, array $stored, string $expected ): void {
+		$service = $this->service( array( 'api_key' => 'k' ) + $stored, MockTransport::responding_with( $response ) );
+
+		$decision = $service->check( 'jane@gmaill-typo.com', 'woocommerce' );
+
+		$this->assertTrue( $decision->is_denied() );
+		$this->assertSame( $expected, $decision->message() );
+	}
+
+	public function testTheMessageFilterSeesTheSuggestion(): void {
+		$service = $this->service( array( 'api_key' => 'k' ), MockTransport::responding_with( array( 'result' => 'invalid', 'suggested_correction' => 'jane@gmail.com' ) ) );
+		$seen    = array();
+		add_filter(
+			'hostsherlock_email_guard_denied_message',
+			static function ( $message ) use ( &$seen ) {
+				$seen[] = $message;
+				return 'Filtered.';
+			}
+		);
+
+		$this->assertSame( 'Filtered.', $service->check( 'jane@gmaill-typo.com', 'woocommerce' )->message() );
+		$this->assertStringEndsWith( ' Did you mean jane@gmail.com?', $seen[0] );
+	}
+
+	/**
+	 * @return array<string, array{0: string}>
+	 */
+	public static function apiVerdicts(): array {
+		return array(
+			'denied'  => array( 'invalid' ),
+			'allowed' => array( 'valid' ),
+		);
+	}
+
+	/**
+	 * @dataProvider apiVerdicts
+	 */
+	public function testSuggestionChangesNeitherDecisionNorLogNorTelemetry( string $api_result ): void {
+		$outcomes = array();
+		foreach ( array( null, 'jane@gmail.com' ) as $suggestion ) {
+			wp_stubs_reset();
+			$transport = MockTransport::responding_with( array( 'result' => $api_result, 'reason' => 'no_mx', 'suggested_correction' => $suggestion ) );
+			$service   = $this->service( array( 'api_key' => 'k', 'send_events' => true ), $transport );
+			$calls     = $this->record_decision_actions();
+
+			$decision = $service->check( 'jane@gmaill-typo.com', 'woocommerce' );
+			$entry    = ( new DecisionLog( new Settings() ) )->entries()[0];
+			$service->flush_telemetry();
+			$event = json_decode( $transport->last_body, true )['events'][0];
+			$this->assertStringContainsString( '/v1/guard/events', $transport->last_url );
+			$this->assertStringNotContainsString( 'gmail.com', $transport->last_body );
+
+			// The clock may tick between the two runs.
+			unset( $entry['time'] );
+			$outcomes[] = array( $decision->is_denied(), $decision->is_flagged(), $decision->result->action, $decision->result->verdict, $decision->result->reasons, $calls->getArrayCopy(), $entry, $event );
+			if ( 'valid' === $api_result ) {
+				$this->assertSame( '', $decision->message() );
+			}
+		}
+
+		$this->assertSame( $outcomes[0], $outcomes[1] );
+	}
+
 	public function testFlagPolicyMapsToFlaggedDecision(): void {
 		$transport = MockTransport::responding_with( array(), 202 );
 		$service   = $this->service(
@@ -246,6 +331,101 @@ final class GuardServiceTest extends TestCase {
 		$service->flush_telemetry();
 		$this->assertSame( 2, $transport->calls );
 		$this->assertCount( 1, json_decode( $transport->last_body, true )['events'] );
+	}
+
+	public function testBlocklistedDomainIsDeniedWithTheDefaultSettings(): void {
+		$transport = MockTransport::responding_with(
+			array(
+				'result' => 'unknown',
+				'reason' => null,
+				'domain' => array(
+					'name'          => 'phishy-corp.com',
+					'blocked'       => true,
+					'blocked_label' => 'confirmed phishing',
+				),
+			)
+		);
+		$service   = $this->service( array( 'api_key' => 'k' ), $transport );
+
+		$decision = $service->check( 'jane@phishy-corp.com', 'registration' );
+
+		$this->assertTrue( $decision->is_denied() );
+		$this->assertSame( array( 'blocked_domain' ), $decision->result->reasons );
+		$this->assertTrue( $decision->result->blocked_domain );
+		$this->assertSame( 'confirmed phishing', $decision->result->blocked_domain_label );
+	}
+
+	public function testParkedDomainIsFlaggedWithTheDefaultSettings(): void {
+		$transport = MockTransport::responding_with(
+			array(
+				'result' => 'catch_all',
+				'parked' => true,
+			)
+		);
+		$service   = $this->service( array( 'api_key' => 'k' ), $transport );
+
+		$decision = $service->check( 'jane@parked-corp.com', 'comments' );
+
+		$this->assertTrue( $decision->is_flagged() );
+		$this->assertTrue( $decision->result->parked );
+	}
+
+	public function testFreeEmailActsPerFormEvenForOneAddressInOneRequest(): void {
+		$transport = MockTransport::responding_with(
+			array(
+				'result'     => 'valid',
+				'free_email' => true,
+			)
+		);
+		$service   = $this->service(
+			array(
+				'api_key'            => 'k',
+				'free_email_actions' => array( 'contact_form_7' => 'block' ),
+			),
+			$transport
+		);
+
+		$comment = $service->check( 'jane@webmail-corp.com', 'comments' );
+		$lead    = $service->check( 'jane@webmail-corp.com', 'contact_form_7' );
+
+		$this->assertTrue( $comment->is_allowed() );
+		$this->assertSame( array(), $comment->result->reasons );
+		$this->assertTrue( $comment->result->free_email );
+		$this->assertTrue( $lead->is_denied() );
+		$this->assertSame( array( 'free_email' ), $lead->result->reasons );
+	}
+
+	/**
+	 * @dataProvider freeMailDenials
+	 *
+	 * @param array  $response What the API answers on top of free_email.
+	 * @param array  $stored   Stored settings on top of key and form action.
+	 * @param string $expected The message at the field.
+	 */
+	public function testFreeMailDenialAsksForABusinessAddress( array $response, array $stored, string $expected ): void {
+		$transport = MockTransport::responding_with( array_merge( array( 'result' => 'valid', 'free_email' => true ), $response ) );
+		$service   = $this->service(
+			array_merge( array( 'api_key' => 'k', 'free_email_actions' => array( 'contact_form_7' => 'block' ) ), $stored ),
+			$transport
+		);
+
+		$decision = $service->check( 'jane@webmail-corp.com', 'contact_form_7' );
+
+		$this->assertTrue( $decision->is_denied() );
+		$this->assertSame( $expected, $decision->message() );
+	}
+
+	public static function freeMailDenials(): array {
+		$undeliverable = 'This email address can\'t receive mail. Check it for typos.';
+		$business      = 'Use your business email address for this form.';
+
+		return array(
+			'only free mail'               => array( array(), array(), $business ),
+			'flagged for something else'   => array( array( 'parked' => true ), array(), $business ),
+			'mailbox invalid as well'      => array( array( 'result' => 'invalid' ), array(), $undeliverable ),
+			'domain blocklisted as well'   => array( array( 'domain' => array( 'blocked' => true ) ), array(), $undeliverable ),
+			'the site owner\'s own message' => array( array(), array( 'blocked_message' => 'Work address only.' ), 'Work address only.' ),
+		);
 	}
 
 	public function testDifferentAddressesAreEachChecked(): void {

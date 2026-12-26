@@ -263,16 +263,12 @@ class SettingsPage {
 						<tr>
 							<th scope="row"><label for="hostsherlock-email-guard-action-<?php echo esc_attr( $token ); ?>"><?php echo esc_html( $row['label'] ); ?></label></th>
 							<td>
-								<select id="hostsherlock-email-guard-action-<?php echo esc_attr( $token ); ?>"
-									name="<?php echo esc_attr( Settings::OPTION ); ?>[verdict_actions][<?php echo esc_attr( $token ); ?>]">
-									<?php foreach ( $this->action_choices() as $value => $label ) : ?>
-										<option value="<?php echo esc_attr( $value ); ?>" <?php selected( $settings['verdict_actions'][ $token ], $value ); ?>><?php echo esc_html( $label ); ?></option>
-									<?php endforeach; ?>
-								</select>
+								<?php $this->render_action_select( 'hostsherlock-email-guard-action-' . $token, '[verdict_actions][' . $token . ']', $settings['verdict_actions'][ $token ] ); ?>
 								<p class="description"><?php echo esc_html( $row['description'] ); ?></p>
 							</td>
 						</tr>
 					<?php endforeach; ?>
+					<?php $this->render_free_email_row(); ?>
 					<tr>
 						<th scope="row"><?php esc_html_e( 'If the API is unreachable', 'hostsherlock-email-guard' ); ?></th>
 						<td>
@@ -326,6 +322,60 @@ class SettingsPage {
 	}
 
 	/**
+	 * The free mail row: one action per detected form. A form whose plugin is
+	 * not detected keeps its stored action in a hidden field.
+	 */
+	private function render_free_email_row() {
+		$settings = $this->plugin->settings();
+		$detected = array();
+		$hidden   = array();
+		foreach ( $this->plugin->adapters() as $adapter ) {
+			if ( $adapter->is_available() ) {
+				$detected[] = $adapter;
+			} else {
+				$hidden[] = $adapter;
+			}
+		}
+		?>
+		<tr>
+			<th scope="row"><?php esc_html_e( 'Free email addresses', 'hostsherlock-email-guard' ); ?></th>
+			<td>
+				<?php foreach ( $hidden as $adapter ) : ?>
+					<input type="hidden" name="<?php echo esc_attr( Settings::OPTION . '[free_email_actions][' . $adapter->id() . ']' ); ?>" value="<?php echo esc_attr( $settings->free_email_action( $adapter->id() ) ); ?>">
+				<?php endforeach; ?>
+				<table role="presentation">
+					<?php foreach ( $detected as $adapter ) : ?>
+						<?php $field_id = 'hostsherlock-email-guard-free-email-' . $adapter->id(); ?>
+						<tr>
+							<td style="padding:4px 24px 4px 0;"><label for="<?php echo esc_attr( $field_id ); ?>"><?php echo esc_html( $adapter->label() ); ?></label></td>
+							<td style="padding:4px 0;"><?php $this->render_action_select( $field_id, '[free_email_actions][' . $adapter->id() . ']', $settings->free_email_action( $adapter->id() ) ); ?></td>
+						</tr>
+					<?php endforeach; ?>
+				</table>
+				<p class="description"><?php esc_html_e( 'Addresses at providers like Gmail or web.de. Most private people use one, so block or flag them only on a form that expects business addresses. Needs an API key.', 'hostsherlock-email-guard' ); ?></p>
+			</td>
+		</tr>
+		<?php
+	}
+
+	/**
+	 * One Block / Flag / Allow select.
+	 *
+	 * @param string $id       Element id, the target of its label.
+	 * @param string $field    Field path below the settings option, in brackets.
+	 * @param string $selected Stored action.
+	 */
+	private function render_action_select( $id, $field, $selected ) {
+		?>
+		<select id="<?php echo esc_attr( $id ); ?>" name="<?php echo esc_attr( Settings::OPTION . $field ); ?>">
+			<?php foreach ( $this->action_choices() as $value => $label ) : ?>
+				<option value="<?php echo esc_attr( $value ); ?>" <?php selected( $selected, $value ); ?>><?php echo esc_html( $label ); ?></option>
+			<?php endforeach; ?>
+		</select>
+		<?php
+	}
+
+	/**
 	 * Recent decisions plus the clear button (its own form, admin-post).
 	 */
 	private function render_log_table() {
@@ -374,33 +424,41 @@ class SettingsPage {
 	 */
 	private function policy_rows() {
 		return array(
-			'invalid'    => array(
+			'invalid'        => array(
 				'label'       => __( 'Invalid addresses', 'hostsherlock-email-guard' ),
 				'description' => __( 'Bad syntax, reserved domains, or a mailbox the API proved undeliverable.', 'hostsherlock-email-guard' ),
 			),
-			'disposable' => array(
+			'disposable'     => array(
 				'label'       => __( 'Disposable addresses', 'hostsherlock-email-guard' ),
 				'description' => __( 'Throwaway providers like Mailinator. Checked against a bundled list; a key adds the live list.', 'hostsherlock-email-guard' ),
 			),
-			'role'       => array(
+			'role'           => array(
 				'label'       => __( 'Role addresses', 'hostsherlock-email-guard' ),
 				'description' => __( 'Shared inboxes like info@ or support@. Often legitimate. Needs an API key.', 'hostsherlock-email-guard' ),
 			),
-			'catch_all'  => array(
+			'catch_all'      => array(
 				'label'       => __( 'Catch-all domains', 'hostsherlock-email-guard' ),
 				'description' => __( 'The mail server accepts everything, so the mailbox cannot be proven. Needs an API key.', 'hostsherlock-email-guard' ),
 			),
-			'unknown'    => array(
+			'unknown'        => array(
 				'label'       => __( 'Unverifiable addresses', 'hostsherlock-email-guard' ),
 				'description' => __( 'The check could not settle on an answer, for example greylisting. Blocking these also blocks every address when no API key is set.', 'hostsherlock-email-guard' ),
 			),
-			'relay'      => array(
+			'relay'          => array(
 				'label'       => __( 'Relay and forwarding services', 'hostsherlock-email-guard' ),
 				'description' => __( 'Masked addresses from services like Apple Hide My Email or SimpleLogin. They reach a real person. Needs an API key.', 'hostsherlock-email-guard' ),
 			),
-			'spam_trap'  => array(
+			'spam_trap'      => array(
 				'label'       => __( 'Spam traps', 'hostsherlock-email-guard' ),
 				'description' => __( 'The mail server is a known or suspected spam trap. Mail sent there hurts your sender reputation. Part of the detection is a heuristic that can misjudge a real mailbox, so flag is the safer choice. Needs an API key.', 'hostsherlock-email-guard' ),
+			),
+			'blocked_domain' => array(
+				'label'       => __( 'Blocklisted domains', 'hostsherlock-email-guard' ),
+				'description' => __( 'The domain is on the HostSherlock blocklist of malicious or impersonation domains. Needs an API key.', 'hostsherlock-email-guard' ),
+			),
+			'parked'         => array(
+				'label'       => __( 'Parked domains', 'hostsherlock-email-guard' ),
+				'description' => __( 'The domain is parked or for sale and rarely runs a real mailbox. Needs an API key.', 'hostsherlock-email-guard' ),
 			),
 		);
 	}
