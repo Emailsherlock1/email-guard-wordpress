@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
 
 - New setting "Client ID" for agencies: with a key of a provider account, every
   request (verify, decision events, connection test, "Your domain" tab) carries
