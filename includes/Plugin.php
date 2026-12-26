@@ -156,6 +156,9 @@ class Plugin {
 			$page = new Admin\SettingsPage( $this );
 			$page->register();
 
+			$domain = new Admin\DomainTab( $this->settings );
+			$domain->register();
+
 			$test = new Admin\ConnectionTest( $this->settings );
 			$test->register();
 

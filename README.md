@@ -126,13 +126,30 @@ a connection test finds credits. The connection test also stores balance and
 plan from `GET /v1/credits` for the card on the settings screen; no page load
 calls the API.
 
+## "Your domain" tab
+
+`Admin\DomainTab` renders it, `DomainMonitor` calls the API and stores the
+answers, `Admin\ApiRefusal` maps each gate to a message and a link.
+
+- Start and check are admin-post forms with a nonce each. `DomainMonitor`
+  keeps the last setup answer in the option `hostsherlock_email_guard_domain`.
+- Changes and next steps are read when the tab is opened after the start, and
+  kept in a transient for an hour, a refusal for five minutes.
+- Everything stored carries a hash of the API key and the domain. DMARC
+  reports belong to one HostSherlock account, so an answer read with another
+  key counts as absent.
+- A 404 means the account does not watch the domain anymore: the stored setup
+  is dropped and the start button comes back.
+- `hostsherlock_email_guard_domain` filters the domain (default: host of
+  `home_url()` without `www.`).
+
 ## Repo layout
 
 ```
 hostsherlock-email-guard.php          plugin header + autoloader + boot
 includes/Guard/          the ported decision engine (spec 1.8.0)
 includes/Adapters/       one class per form surface
-includes/Admin/          settings screen, ajax connection test, key notice
+includes/Admin/          settings screen, domain tab, ajax connection test, key notice
 data/                    bundled disposable snapshot (json) + its upstream licence
 tests/                   PHPUnit suite incl. vendored conformance vectors
 .wordpress-org/          icon, banner and screenshots for the SVN assets/ folder (not shipped)

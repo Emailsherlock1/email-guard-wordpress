@@ -38,6 +38,7 @@ namespace {
 
 namespace HostSherlock\EmailGuardWp\Tests {
 
+	use HostSherlock\EmailGuardWp\DomainMonitor;
 	use HostSherlock\EmailGuardWp\KeyStatus;
 	use PHPUnit\Framework\TestCase;
 
@@ -57,14 +58,18 @@ namespace HostSherlock\EmailGuardWp\Tests {
 		public function testSingleSiteRemovesOptionsAndTransients(): void {
 			update_option( 'hostsherlock_email_guard_settings', array( 'api_key' => 'k' ) );
 			update_option( 'hostsherlock_email_guard_log', array( 'entry' ) );
+			update_option( DomainMonitor::STATE_OPTION, array( 'domain' => 'd' ) );
 			update_option( 'unrelated_option', 'stays' );
 			set_transient( KeyStatus::REFUSAL_TRANSIENT, array( 'code' => 'c' ) );
 			set_transient( KeyStatus::ACCOUNT_TRANSIENT, array( 'total' => 1 ) );
+			set_transient( DomainMonitor::CHANGES_TRANSIENT, array( 'domain' => 'd' ) );
+			set_transient( DomainMonitor::STEPS_TRANSIENT, array( 'domain' => 'd' ) );
 
 			$this->runUninstall();
 
 			$this->assertFalse( get_option( 'hostsherlock_email_guard_settings' ) );
 			$this->assertFalse( get_option( 'hostsherlock_email_guard_log' ) );
+			$this->assertFalse( get_option( DomainMonitor::STATE_OPTION ) );
 			$this->assertSame( 'stays', get_option( 'unrelated_option' ) );
 			$this->assertSame( array(), $GLOBALS['wp_stub_transients'] );
 			$this->assertSame( array(), $GLOBALS['uninstall_test_switched'] );

@@ -1,9 +1,32 @@
 /**
- * Settings screen helper: the connection test button and the account card it
- * refreshes.
+ * Settings screen helper: the connection test button, the account card it
+ * refreshes, and the copy button on the "Your domain" tab.
  */
 ( function () {
 	'use strict';
+
+	document.addEventListener( 'click', function ( event ) {
+		var button = event.target.closest( '[data-hostsherlock-email-guard-copy]' );
+		if ( ! button ) {
+			return;
+		}
+		var source = document.getElementById( button.getAttribute( 'data-hostsherlock-email-guard-copy' ) );
+		var config = window.hostsherlockEmailGuard;
+
+		// Without HTTPS the browser offers no clipboard: select the text instead.
+		function select() {
+			window.getSelection().selectAllChildren( source );
+			button.textContent = config.copyKey;
+		}
+
+		if ( ! navigator.clipboard ) {
+			select();
+			return;
+		}
+		navigator.clipboard.writeText( source.textContent ).then( function () {
+			button.textContent = config.copied;
+		}, select );
+	} );
 
 	document.addEventListener( 'DOMContentLoaded', function () {
 		var button = document.getElementById( 'hostsherlock-email-guard-test-button' );

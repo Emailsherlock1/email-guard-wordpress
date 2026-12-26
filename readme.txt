@@ -30,6 +30,7 @@ The bundled list is built from [disposable/disposable-email-domains](https://git
 * detection of domains on the HostSherlock blocklist, parked domains, and free mail providers (Gmail, web.de)
 * a typo suggestion in the message when the API blocks a mistyped address ("Did you mean jane@gmail.com?")
 * a dashboard showing what the guard blocked on your site, if you turn on decision events
+* the "Your domain" tab: DMARC setup for the domain your site runs on, with the DNS record to publish, the next steps, and the latest changes to the domain
 
 **Protected forms**
 
@@ -56,7 +57,7 @@ If the API is unreachable, or answers that your account's monthly Email Guard qu
 
 **Privacy**
 
-Without an API key the plugin sends nothing. With a key it sends the typed address to be verified, and nothing else unless you turn on decision events. The local decision log and the decision events carry the domain only (like `mailinator.com`), never the part before the @.
+Without an API key the plugin sends nothing. With a key it sends the typed address to be verified. Decision events go out only if you turn them on, and the domain name of your site only if you start DMARC monitoring. The local decision log and the decision events carry the domain only (like `mailinator.com`), never the part before the @.
 
 The plugin adds a suggested text for your privacy policy under Settings > Privacy > Policy Guide.
 
@@ -64,7 +65,7 @@ The plugin adds a suggested text for your privacy policy under Settings > Privac
 
 This plugin can use the HostSherlock API at `api.hostsherlock.com`. It is only called once you enter an API key. Without a key, no request leaves your server.
 
-Every request carries your API key, the name and version of this plugin in the user agent, and, like any web request, the IP address of your server. It does not carry your site URL.
+Every request carries your API key, the name and version of this plugin in the user agent, and, like any web request, the IP address of your server. It does not carry your site URL. The "Your domain" tab (4. below) sends the domain name of your site, because that is what it asks about.
 
 **1. Verification: `POST /v1/verify/single`, on as soon as a key is set**
 
@@ -96,6 +97,15 @@ Every request carries your API key, the name and version of this plugin in the u
 * It reads your credit balance and plan from `GET /v1/credits` and shows them on the settings screen. Nothing but the key is sent.
 * While decision events are on, it first sends one decision event without a domain, with the reason `connection_test`.
 
+**4. "Your domain" tab: only after you press "Start DMARC monitoring"**
+
+* What is sent: the domain name of your site address, as part of the request path. No data about your visitors.
+* `POST /v1/domains/{domain}/dmarc`, when you press "Start DMARC monitoring": adds the domain to the domains your HostSherlock account watches and answers which DMARC record to publish.
+* `POST /v1/domains/{domain}/dmarc/check`, when you press "Check the record now": looks the record up again.
+* `GET /v1/domains/{domain}/changes` and `GET /v1/domains/{domain}/next-steps`: read the latest changes and the next DMARC steps when an administrator opens the tab, each at most once an hour. The next steps are read only once your report address is in the record. No other admin page reads them.
+* What is stored at HostSherlock: the domain on the watch list of your account, and what its regular checks of the public DNS and website find. The watch goes on until you remove the domain in your HostSherlock dashboard; deleting the plugin does not end it. If you publish the record, receiving mail servers send their DMARC reports about the domain to HostSherlock.
+* What is stored on your site: the last answers, tied to the API key they were read with, until you delete the plugin.
+
 This service is provided by HostSherlock: [terms of service](https://www.hostsherlock.com/terms), [privacy policy](https://www.hostsherlock.com/privacy).
 
 == Installation ==
@@ -121,7 +131,15 @@ The HostSherlock API then refuses the live check, and the guard falls back to it
 
 = What data leaves my site? =
 
-Without a key: nothing. With a key: the typed address goes to the HostSherlock API to be verified. Domain-only decision events go there too, but only if you turn them on. The External services section lists every field.
+Without a key: nothing. With a key: the typed address goes to the HostSherlock API to be verified. Domain-only decision events go there too, but only if you turn them on. The domain name of your site goes there only if you press "Start DMARC monitoring" on the "Your domain" tab. The External services section lists every field.
+
+= The "Your domain" tab says my key cannot monitor domains =
+
+A Guard key gets that right only if you tick "Allow domain monitoring" when you create it. It cannot be added to an existing key, so create a new one and enter it under Settings. The key can then read the reports and changes of every domain in your HostSherlock account, so leave the box off for a site other people manage.
+
+= My mail runs on another domain than my site =
+
+The "Your domain" tab uses the host of your site address without `www.`. The filter `hostsherlock_email_guard_domain` returns another one.
 
 = Can I add my own form plugin? =
 

@@ -17,8 +17,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * One page, four sections: connection, protected forms, policy, decision
- * log. Saving goes through options.php (nonce and capability handled by
+ * One page, two tabs. Settings has four sections: connection, protected
+ * forms, policy, decision log. "Your domain" is DomainTab. Saving goes through options.php (nonce and capability handled by
  * core); the log-clear action goes through admin-post with its own nonce.
  */
 class SettingsPage {
@@ -88,6 +88,12 @@ class SettingsPage {
 			return;
 		}
 
+		wp_enqueue_style(
+			'hostsherlock-email-guard-admin',
+			plugins_url( 'assets/admin.css', HOSTSHERLOCK_EMAIL_GUARD_FILE ),
+			array(),
+			HOSTSHERLOCK_EMAIL_GUARD_VERSION
+		);
 		wp_enqueue_script(
 			'hostsherlock-email-guard-admin',
 			plugins_url( 'assets/admin.js', HOSTSHERLOCK_EMAIL_GUARD_FILE ),
@@ -104,6 +110,8 @@ class SettingsPage {
 				'nonce'   => wp_create_nonce( ConnectionTest::ACTION ),
 				'testing' => __( 'Testing the connection ...', 'hostsherlock-email-guard' ),
 				'failed'  => __( 'The request failed. Check the browser console.', 'hostsherlock-email-guard' ),
+				'copied'  => __( 'Copied', 'hostsherlock-email-guard' ),
+				'copyKey' => __( 'Selected, press Ctrl+C', 'hostsherlock-email-guard' ),
 			)
 		);
 	}
@@ -136,10 +144,24 @@ class SettingsPage {
 			return;
 		}
 
-		$settings = $this->plugin->settings()->all();
+		$settings   = $this->plugin->settings()->all();
+		$domain_tab = isset( $_GET['tab'] ) && DomainTab::TAB === $_GET['tab']; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- picks the tab to display.
 		?>
 		<div class="wrap">
 			<h1><?php esc_html_e( 'Email Guard', 'hostsherlock-email-guard' ); ?></h1>
+			<nav class="nav-tab-wrapper">
+				<a class="nav-tab <?php echo $domain_tab ? '' : 'nav-tab-active'; ?>" href="<?php echo esc_url( add_query_arg( 'page', self::PAGE_SLUG, admin_url( 'options-general.php' ) ) ); ?>"><?php esc_html_e( 'Settings', 'hostsherlock-email-guard' ); ?></a>
+				<a class="nav-tab <?php echo $domain_tab ? 'nav-tab-active' : ''; ?>" href="<?php echo esc_url( DomainTab::url() ); ?>"><?php esc_html_e( 'Your domain', 'hostsherlock-email-guard' ); ?></a>
+			</nav>
+			<?php
+			if ( $domain_tab ) {
+				$tab = new DomainTab( $this->plugin->settings() );
+				$tab->render();
+				echo '</div>';
+
+				return;
+			}
+			?>
 			<p>
 				<?php esc_html_e( 'Checks the email address on your forms before a submission goes through. Syntax, reserved domains, and a bundled list of disposable providers are checked locally on your server. A HostSherlock API key adds live mailbox verification and a fresh disposable list.', 'hostsherlock-email-guard' ); ?>
 			</p>
@@ -160,7 +182,7 @@ class SettingsPage {
 								name="<?php echo esc_attr( Settings::OPTION ); ?>[api_key]"
 								value="<?php echo esc_attr( $settings['api_key'] ); ?>">
 							<p class="description">
-								<?php esc_html_e( 'Optional. Without a key the guard runs local checks only. With a key, each address that passes the local checks is sent to the HostSherlock API to be verified. Create a Guard key on the Email Guard setup page of your HostSherlock dashboard: its checks store no address in plain text. An ordinary API key keeps the address in your lookup history.', 'hostsherlock-email-guard' ); ?>
+								<?php esc_html_e( 'Optional. Without a key the guard runs local checks only. With a key, each address that passes the local checks is sent to the HostSherlock API to be verified. Create a Guard key on the Email Guard setup page of your HostSherlock dashboard: its checks store no address in plain text. Tick "Allow domain monitoring" there if you want to use the Your domain tab. An ordinary API key keeps the address in your lookup history.', 'hostsherlock-email-guard' ); ?>
 							</p>
 						</td>
 					</tr>
