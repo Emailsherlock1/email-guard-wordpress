@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- A blocked address shows the typo suggestion of the verify API in the message
+  at the field ("Did you mean jane@gmail.com?"), after your own message too.
+  The decision, the log and the decision events are unchanged. Addresses the
+  local checks block (syntax, reserved domains, the bundled disposable list)
+  never reach the API and get no suggestion. The filter
+  `hostsherlock_email_guard_denied_message` receives the message with the
+  suggestion, the suggested address HTML-escaped.
+
 ## 0.5.0
 
 - Implements email-guard-spec 1.8.0: the signals `blocked_domain`,
