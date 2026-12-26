@@ -7,6 +7,7 @@
 
 namespace HostSherlock\EmailGuardWp;
 
+use HostSherlock\EmailGuardWp\Guard\RequestHeaders;
 use HostSherlock\EmailGuardWp\Guard\ReservedTld;
 use HostSherlock\EmailGuardWp\Guard\TransportException;
 
@@ -19,9 +20,9 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Nothing here runs on its own: start() and check() answer a button, and
  * changes() and next_steps() read only once monitoring was started.
  *
- * Everything stored carries a hash of the API key and the domain it was read
- * for. Reports belong to one HostSherlock account, so an answer read with
- * another key counts as absent.
+ * Everything stored carries a hash of the API key and client ID, and the
+ * domain it was read for. Reports belong to one HostSherlock account, so an
+ * answer read with another key or for another client counts as absent.
  */
 class DomainMonitor {
 
@@ -162,7 +163,7 @@ class DomainMonitor {
 
 	/**
 	 * Run a setup call and store its answer. A refusal keeps the last setup
-	 * answer, except a 404: the account does not watch the domain anymore.
+	 * answer, except when the account does not watch the domain anymore.
 	 *
 	 * @param string $path Path below /v1/domains/{domain}.
 	 */
@@ -192,7 +193,7 @@ class DomainMonitor {
 	 */
 	private function refuse( array $error ) {
 		$state = $this->state();
-		$kept  = null !== $state && 404 !== $error['status'];
+		$kept  = null !== $state && ! self::is_unwatched( $error );
 
 		$this->store_state( $kept ? $state['setup'] : null, $kept ? $state['checked'] : 0, $error );
 	}
@@ -236,7 +237,7 @@ class DomainMonitor {
 		}
 
 		$answer = $this->request( 'GET', $path, self::READ_TIMEOUT_MS );
-		if ( null !== $answer['error'] && 404 === $answer['error']['status'] ) {
+		if ( null !== $answer['error'] && self::is_unwatched( $answer['error'] ) ) {
 			$this->refuse( $answer['error'] );
 
 			return null;
@@ -264,10 +265,7 @@ class DomainMonitor {
 	private function request( $method, $path, $timeout_ms ) {
 		$config    = $this->settings->guard_config();
 		$url       = rtrim( $config['base_url'], '/' ) . '/v1/domains/' . rawurlencode( $this->domain() ) . $path;
-		$headers   = array(
-			'X-API-Key' => (string) $config['api_key'],
-			'Accept'    => 'application/json',
-		);
+		$headers   = RequestHeaders::build( $config['api_key'], $config['client_id'] );
 		$transport = new WpTransport();
 
 		try {
@@ -317,6 +315,17 @@ class DomainMonitor {
 			'message'        => $message,
 			'required_scope' => $scope,
 		);
+	}
+
+	/**
+	 * A 404 says the account does not watch the domain, unless it is the client
+	 * ID the API did not find: then nothing is known about the domain.
+	 *
+	 * @param array $error Error from request().
+	 * @return bool
+	 */
+	private static function is_unwatched( array $error ) {
+		return 404 === $error['status'] && RequestHeaders::CODE_CLIENT_NOT_FOUND !== $error['code'];
 	}
 
 	/**
@@ -462,7 +471,7 @@ class DomainMonitor {
 	 */
 	private function owner() {
 		return array(
-			'key'    => KeyStatus::fingerprint( (string) $this->settings->api_key() ),
+			'key'    => KeyStatus::fingerprint( (string) $this->settings->api_key(), $this->settings->client_id() ),
 			'domain' => $this->domain(),
 		);
 	}

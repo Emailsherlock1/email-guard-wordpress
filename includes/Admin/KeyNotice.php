@@ -65,7 +65,15 @@ class KeyNotice {
 		<div class="notice <?php echo $fail_open ? 'notice-warning' : 'notice-error'; ?>">
 			<p>
 				<strong><?php esc_html_e( 'Email Guard: live checks have stopped.', 'hostsherlock-email-guard' ); ?></strong>
-				<?php echo esc_html( $this->reason( $refusal['code'] ) ); ?>
+				<?php
+				echo esc_html( $this->reason( $refusal['code'] ) );
+				$client_id = $this->settings->client_id();
+				if ( null !== $client_id ) {
+					echo ' ';
+					/* translators: %s: client ID. */
+					echo esc_html( sprintf( __( 'The account meant is the client with ID %s, which this site works in.', 'hostsherlock-email-guard' ), $client_id ) );
+				}
+				?>
 			</p>
 			<p>
 				<?php

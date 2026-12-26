@@ -42,7 +42,7 @@ class AccountCard {
 		);
 		?>
 		<div class="card" id="hostsherlock-email-guard-account" <?php echo null === $account ? 'hidden' : ''; ?>>
-			<h3 style="margin-top:0;"><?php esc_html_e( 'Your HostSherlock account', 'hostsherlock-email-guard' ); ?></h3>
+			<h3 style="margin-top:0;"><?php esc_html_e( 'HostSherlock account', 'hostsherlock-email-guard' ); ?></h3>
 			<?php foreach ( $labels as $field => $label ) : ?>
 				<p>
 					<?php echo esc_html( $label ); ?>:

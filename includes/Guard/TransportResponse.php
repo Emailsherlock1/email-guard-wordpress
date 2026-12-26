@@ -30,4 +30,17 @@ class TransportResponse {
 		$this->status_code = $status_code;
 		$this->body        = $body;
 	}
+
+	/**
+	 * One field of an API error body, `{"error": {"code": "...", "message": "..."}}`.
+	 *
+	 * @param string $name Field name.
+	 * @return string|null Null when the body carries none.
+	 */
+	public function error_field( $name ) {
+		$data  = json_decode( $this->body, true );
+		$value = is_array( $data ) && isset( $data['error'][ $name ] ) ? $data['error'][ $name ] : null;
+
+		return is_string( $value ) && '' !== $value ? $value : null;
+	}
 }

@@ -203,5 +203,91 @@ namespace HostSherlock\EmailGuardWp\Tests {
 			$this->assertFalse( $on->success );
 			$this->assertStringContainsString( 'guard:events', $on->getMessage() );
 		}
+
+		/** What the API answers to a client ID it refuses, or to a key without access. */
+		private function refuse( int $status, string $code, array $more = array() ): void {
+			$GLOBALS['wp_stub_http_response'] = array(
+				'code' => $status,
+				'body' => (string) json_encode( array( 'error' => array_merge( array( 'code' => $code, 'message' => 'Sentence from the API.' ), $more ) ) ),
+			);
+		}
+
+		/** @return array<int, string|null> X-Client-Id of every request, null where the header is absent. */
+		private function sent_client_ids(): array {
+			return array_map(
+				static function ( array $request ) {
+					return $request['args']['headers']['X-Client-Id'] ?? null;
+				},
+				$GLOBALS['wp_stub_http_requests']
+			);
+		}
+
+		public function testEveryRequestOfTheTestNamesTheClient(): void {
+			$this->answer_with_balance( 5 );
+			$sent = $this->handle( array( 'api_key' => 'k', 'send_events' => true, 'client_id' => '1317' ) );
+			$this->assertStringContainsString( 'client with ID 1317', $sent->getMessage() );
+
+			$this->handle( array( 'api_key' => 'k', 'client_id' => '1317' ) );
+			$this->assertSame( array( '1317', '1317', '1317' ), $this->sent_client_ids() );
+		}
+
+		public function testTheTypedClientIdWinsAndAnEmptiedFieldTestsWithoutOne(): void {
+			$this->answer_with_balance( 5 );
+			$stored = array( 'api_key' => 'k', 'client_id' => '1317' );
+
+			$_POST = array( 'client_id' => '1318' );
+			$this->handle( $stored );
+			$_POST = array( 'client_id' => '' );
+			$sent  = $this->handle( $stored );
+
+			$this->assertSame( array( '1318', null ), $this->sent_client_ids() );
+			$this->assertStringNotContainsString( 'client', $sent->getMessage() );
+		}
+
+		public function testSomethingThatIsNoClientIdIsNotSent(): void {
+			$_POST = array( 'client_id' => 'Bakery Smith' );
+			$sent  = $this->handle( array( 'api_key' => 'k' ) );
+
+			$this->assertFalse( $sent->success );
+			$this->assertStringContainsString( 'The client ID is a number', $sent->getMessage() );
+			$this->assertSame( array(), $GLOBALS['wp_stub_http_requests'] );
+		}
+
+		/**
+		 * @dataProvider eventSettings
+		 */
+		public function testARejectedClientIdIsToldApartFromARejectedKey( bool $send_events ): void {
+			$stored = array( 'api_key' => 'k', 'send_events' => $send_events, 'client_id' => '1317' );
+
+			$this->refuse( 404, 'client_not_found' );
+			$unknown = $this->handle( $stored );
+			$this->refuse( 400, 'client_id_not_allowed' );
+			$no_provider = $this->handle( $stored );
+			$this->refuse( 401, 'unauthorized' );
+			$bad_key = $this->handle( $stored );
+
+			$this->assertStringContainsString( 'The key is valid, but the client ID was rejected: this key reaches no client', $unknown->getMessage() );
+			$this->assertStringContainsString( 'The key is valid, but the client ID was rejected: only a key of an agency', $no_provider->getMessage() );
+			$this->assertStringContainsString( 'The API rejected this key', $bad_key->getMessage() );
+			foreach ( array( $unknown, $no_provider, $bad_key ) as $sent ) {
+				$this->assertFalse( $sent->success );
+			}
+		}
+
+		public function testAClosedClientShowsTheSentenceOfTheApiAndAMissingScopeStaysAScope(): void {
+			$stored = array( 'api_key' => 'k', 'client_id' => '1317' );
+
+			$this->refuse( 403, 'forbidden' );
+			$this->assertStringContainsString( 'client ID 1317: Sentence from the API.', $this->handle( $stored )->getMessage() );
+
+			$this->refuse( 403, 'forbidden', array( 'required_scope' => 'account:read' ) );
+			$this->assertStringContainsString( 'lacks the account:read scope', $this->handle( $stored )->getMessage() );
+		}
+
+		public function testTheSettingsScreenShowsTheSavedClientId(): void {
+			update_option( Settings::OPTION, array( 'client_id' => '1317' ) );
+
+			$this->assertMatchesRegularExpression( '/name="' . Settings::OPTION . '\[client_id\]"\s+value="1317"/', $this->settings_screen() );
+		}
 	}
 }

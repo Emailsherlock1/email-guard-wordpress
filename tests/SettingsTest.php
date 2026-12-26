@@ -200,4 +200,35 @@ final class SettingsTest extends TestCase {
 		update_option( Settings::OPTION, $clean );
 		$this->assertSame( 'k', ( new Settings() )->events_api_key() );
 	}
+
+	public function testClientIdIsSavedAndCanBeRemoved(): void {
+		$this->assertNull( ( new Settings() )->client_id() );
+		$this->assertSame( '1317', ( new Settings() )->sanitize( array( 'client_id' => ' 1317 ' ) )['client_id'] );
+
+		update_option( Settings::OPTION, array( 'client_id' => '1317' ) );
+		$this->assertSame( '1317', ( new Settings() )->client_id() );
+		$this->assertSame( '', ( new Settings() )->sanitize( array( 'client_id' => '' ) )['client_id'] );
+		$this->assertSame( array(), $GLOBALS['wp_stub_settings_errors'] );
+	}
+
+	/**
+	 * @dataProvider notAClientId
+	 */
+	public function testSomethingElseKeepsTheSavedClientIdAndSaysSo( string $typed ): void {
+		update_option( Settings::OPTION, array( 'client_id' => '1317' ) );
+
+		$this->assertSame( '1317', ( new Settings() )->sanitize( array( 'client_id' => $typed ) )['client_id'] );
+		$this->assertCount( 1, $GLOBALS['wp_stub_settings_errors'] );
+	}
+
+	public static function notAClientId(): array {
+		return array(
+			'name'         => array( 'Bakery Smith' ),
+			'zero'         => array( '0' ),
+			'negative'     => array( '-5' ),
+			'two ids'      => array( '1317 1318' ),
+			'extra header' => array( "1317\r\nX-Other: 1" ),
+			'too long'     => array( '12345678901' ),
+		);
+	}
 }

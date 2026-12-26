@@ -7,6 +7,8 @@
 
 namespace HostSherlock\EmailGuardWp\Admin;
 
+use HostSherlock\EmailGuardWp\Guard\RequestHeaders;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -32,6 +34,11 @@ class ApiRefusal {
 				__( 'Create a Guard key', 'hostsherlock-email-guard' ),
 				'/guard/properties'
 			);
+		}
+
+		$client_id_text = self::client_id_text( $error['code'] );
+		if ( null !== $client_id_text ) {
+			return self::message( $client_id_text, __( 'Open HostSherlock', 'hostsherlock-email-guard' ) );
 		}
 
 		switch ( $error['code'] ) {
@@ -97,6 +104,24 @@ class ApiRefusal {
 					/* translators: %d: HTTP status code. */
 					sprintf( __( 'Unexpected answer from the API: HTTP %d.', 'hostsherlock-email-guard' ), $error['status'] )
 				);
+		}
+	}
+
+	/**
+	 * What to do about a refused client ID. The API looks at it only after it
+	 * accepted the key, so both texts can say the key is valid.
+	 *
+	 * @param string|null $code Error code of the API.
+	 * @return string|null Null when the code is not about the client ID.
+	 */
+	public static function client_id_text( $code ) {
+		switch ( $code ) {
+			case RequestHeaders::CODE_CLIENT_NOT_FOUND:
+				return __( 'The key is valid, but the client ID was rejected: this key reaches no client with that ID. Copy the ID from the customer list in your HostSherlock dashboard. A paused client cannot be reached either.', 'hostsherlock-email-guard' );
+			case RequestHeaders::CODE_CLIENT_NOT_ALLOWED:
+				return __( 'The key is valid, but the client ID was rejected: only a key of an agency (provider) account can work in a client. Enter such a key, or leave the client ID empty.', 'hostsherlock-email-guard' );
+			default:
+				return null;
 		}
 	}
 
