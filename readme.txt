@@ -1,5 +1,5 @@
 === HostSherlock Email Guard ===
-Contributors: emailsherlock
+Contributors: hostsherlock
 Tags: email validation, disposable email, spam, comments, registration
 Requires at least: 6.0
 Tested up to: 7.2
@@ -192,4 +192,4 @@ Check the decision log under Settings > Email Guard. Each decision lists its rea
 * New: the action `hostsherlock_email_guard_decision` runs your own code on each decision.
 
 = 0.4.0 =
-* First version in the WordPress.org plugin directory.
+* The version submitted for review to the WordPress.org plugin directory.
